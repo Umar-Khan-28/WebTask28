@@ -3,27 +3,41 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowRight,
   ArrowUpRight,
-  Layers,
-  Clock3,
+  ArrowLeft,
   CalendarDays,
+  CalendarRange,
+  Clock3,
+  Layers3,
   Menu,
   X,
   LogOut,
   Search,
-  CodeXml,
-  BrainCircuit,
-  Bot,
-  Trophy,
-  PanelsTopLeft,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
   Plus,
   Pencil,
   Check,
+  UserRound,
+  UsersRound,
+  GraduationCap,
+  Ticket,
+  Eye,
+  EyeOff,
+  CircleCheck,
+  Timer,
+  Hourglass,
+  FilePenLine,
+  Gavel,
+  Settings2,
+  UserRoundCog,
+  LoaderCircle,
 } from 'lucide-react'
 import './style.css'
-import Artwork from './Artwork.jsx'
+
+// Keep open tabs consistent after a sign-in or sign-out.
+const sessions = typeof BroadcastChannel === 'function' ? new BroadcastChannel('techfest-session') : null
+if (sessions) sessions.onmessage = () => location.reload()
 
 const Context = createContext(null)
 const useFestival = () => useContext(Context)
@@ -74,6 +88,21 @@ async function api(url, data, method = 'POST') {
   return result
 }
 
+function Clock() {
+  const { clock } = useFestival()
+  return (
+    clock && (
+      <div className="clock">
+        <Clock3 size={19} />
+        <div>
+          <span>Festival time</span>
+          <b>{time(clock)}</b>
+        </div>
+      </div>
+    )
+  )
+}
+
 function Header() {
   const { me } = useFestival()
   const [open, toggle] = useState(false)
@@ -81,23 +110,38 @@ function Header() {
   async function logout() {
     try {
       await api('logout', {})
+      sessions?.postMessage('changed')
       location.replace('/')
     } catch (e) {
       window.alert(e.message)
     }
   }
   return (
-    <header>
+    <header
+      className={me ? 'authenticated' : ''}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') toggle(false)
+      }}
+    >
       <div className="wrap bar">
         <a className="brand" href="/">
-          <Layers size={31} strokeWidth={2.5} />
+          <img src="/mark.svg" width="37" height="36" alt="" />
           TechFest
         </a>
-        <button className="menu" aria-expanded={open} aria-label="Menu" onClick={() => toggle(!open)}>
+        <div className="timeSlot">
+          <Clock />
+        </div>
+        <button
+          className="menu"
+          aria-expanded={open}
+          aria-controls="navigation"
+          aria-label="Menu"
+          onClick={() => toggle(!open)}
+        >
           {open ? <X /> : <Menu />}
         </button>
-        <div className={'navigation ' + (open ? 'shown' : '')}>
-          <nav>
+        <div id="navigation" className={'navigation ' + (open ? 'shown' : '')}>
+          <nav aria-label="Main">
             {Object.entries(links).map(([url, label]) => (
               <a
                 key={url}
@@ -120,7 +164,7 @@ function Header() {
                     {me.role === 'Judge' ? ' · ' + me.email : ''}
                   </small>
                 </span>
-                <button className="exit" onClick={logout}>
+                <button className="outline exit" onClick={logout}>
                   <LogOut size={16} />
                   Sign Out
                 </button>
@@ -128,7 +172,7 @@ function Header() {
             ) : (
               <>
                 <a href="/sign-in">Sign In</a>
-                <a className="btn mint small" href="/register">
+                <a href="/register" className="btn small">
                   Register <ArrowUpRight size={17} />
                 </a>
               </>
@@ -140,48 +184,62 @@ function Header() {
   )
 }
 
+// All nine motifs are in one locally served texture. New events use the same set.
+const motifs = [
+  /code|coding|program|algorithm|hackathon/i,
+  /\bai\b|machine learning|intelligence|neural/i,
+  /robot|hardware|mechatron/i,
+  /\bui\b|design|interface/i,
+  /web|network|internet/i,
+  /data|analyti/i,
+  /game|gaming|esports/i,
+  /innovation|startup|idea/i,
+]
+function artwork(e) {
+  const n = motifs.findIndex((pattern) => pattern.test(e.title))
+  return 'art' + (n >= 0 ? n : e.format === 'Competition' ? 8 : 3)
+}
+function ObjectArt() {
+  return <span className="objectArt" aria-hidden="true" />
+}
 function Badge({ event }) {
   return <span className={'badge ' + event.state}>{event.state}</span>
 }
-function EventIcon({ event: e }) {
-  const Icon = /robot/i.test(e.title)
-    ? Bot
-    : /\bai\b/i.test(e.title)
-      ? BrainCircuit
-      : /code|web/i.test(e.title)
-        ? CodeXml
-        : e.format === 'Competition'
-          ? Trophy
-          : PanelsTopLeft
+function Meta({ event: e }) {
   return (
-    <span className={'eventIcon ' + (Icon === Bot ? 'peach' : e.format === 'Workshop' ? 'purple' : 'aqua')}>
-      <Icon size={25} />
-    </span>
+    <div className="meta">
+      <span>{e.code}</span>
+      <i />
+      {e.format}
+    </div>
   )
 }
-function Cards({ list, compact = false }) {
-  if (!list.length)
-    return (
-      <div className="empty">
-        {compact ? 'No upcoming registration deadlines.' : 'No events match your selection.'}
-      </div>
-    )
+function Cards({ list, compact = false, empty }) {
+  if (!list.length) return <div className="empty">{empty || 'No events match your selection.'}</div>
   return (
     <div className="cards">
       {list.map((e) => (
-        <a href={detail(e)} className="card" key={e.code}>
-          <div className="row">
-            <EventIcon event={e} />
-            <Badge event={e} />
+        <a href={detail(e)} key={e.code} className={'card ' + artwork(e)}>
+          <div className="cardTop">
+            <ObjectArt />
+            <div className="cardCopy">
+              <Badge event={e} />
+              <h3>{e.title}</h3>
+              <Meta event={e} />
+              {!compact && (
+                <div className="price">
+                  <Ticket size={16} />
+                  {money(e.fee)}
+                </div>
+              )}
+            </div>
           </div>
-          <div className="meta">
-            {e.code} <span>·</span> {e.format}
-          </div>
-          <h3>{e.title}</h3>
-          {!compact && <p className="price">{money(e.fee)}</p>}
           <div className="closing">
             <Clock3 size={16} />
-            {time(e.closing)}
+            <span>
+              <span className="sr">Closing Time </span>
+              {time(e.closing)}
+            </span>
             <ArrowUpRight className="go" size={18} />
           </div>
         </a>
@@ -189,22 +247,61 @@ function Cards({ list, compact = false }) {
     </div>
   )
 }
-function Clock() {
-  const { clock } = useFestival()
+
+function Landscape() {
   return (
-    clock && (
-      <div className="clock">
-        <Clock3 size={18} />
-        <span>Festival time</span>
-        <b>{time(clock)}</b>
+    <div className="landscape" aria-hidden="true">
+      <div className="embers">
+        {Array.from({ length: 22 }, (_, i) => (
+          <i
+            key={i}
+            style={{
+              left: 5 + ((i * 37) % 93) + '%',
+              bottom: 5 + ((i * 23) % 55) + '%',
+              animationDelay: -(i * 1.27) + 's',
+              animationDuration: 5 + (i % 5) + 's',
+            }}
+          />
+        ))}
       </div>
-    )
+    </div>
+  )
+}
+
+function FestivalInfo({ count = false }) {
+  const { first, published } = useFestival()
+  return (
+    <div className="info">
+      {first && (
+        <span>
+          <CalendarDays size={19} />
+          {dates(first)}
+        </span>
+      )}
+      {count && (
+        <span>
+          <Layers3 size={19} />
+          {published.length} published {published.length === 1 ? 'event' : 'events'}
+        </span>
+      )}
+    </div>
+  )
+}
+function FestivalTitle({ home = false }) {
+  const { title } = useFestival()
+  const words = (title || 'University Technology Festival').split(/\s+/)
+  const last = words.pop()
+  return (
+    <>
+      <div className="eyebrow">{home && <h1>Home</h1>}Profile P02</div>
+      <h2 className="festivalTitle">
+        {words.join(' ')} <em>{last}</em>
+      </h2>
+    </>
   )
 }
 function Home() {
-  const { published, clock, title, first, me } = useFestival()
-  const words = (title || 'University Technology Festival').split(' ')
-  const last = words.pop()
+  const { published, clock, me } = useFestival()
   const deadlines = published
     .filter((e) => e.closing > clock)
     .sort(byClosing)
@@ -212,37 +309,20 @@ function Home() {
   return (
     <>
       <section className="hero">
+        <Landscape />
         <div className="wrap stage">
           <div className="intro">
-            <h1 className="sr">Home</h1>
-            <div className="eyebrow">
-              <span className="profile">Profile P02</span>
-              {first && (
-                <>
-                  <CalendarDays size={17} />
-                  {dates(first)}
-                </>
-              )}
-            </div>
-            <h2>
-              {words.join(' ')} <em>{last}</em>
-            </h2>
-            <Clock />
-            <div className="heroActions">
-              <a className="btn mint" href="/events">
-                Browse Events <ArrowRight size={19} />
-              </a>
-              <span>
-                <b>{published.length}</b> published events
-              </span>
-            </div>
+            <FestivalTitle home />
+            <FestivalInfo count />
+            <a className="btn browse" href="/events">
+              Browse Events <ArrowRight size={19} />
+            </a>
             {me?.role === 'Judge' && (
-              <p>
-                Signed in as {me.name} · Judge · {me.email}
+              <p className="judge">
+                {me.name} · Judge · {me.email}
               </p>
             )}
           </div>
-          <Artwork />
         </div>
       </section>
       <section className="wrap deadlines">
@@ -252,18 +332,18 @@ function Home() {
             View all events <ArrowRight size={17} />
           </a>
         </div>
-        <Cards list={deadlines} compact />
+        <Cards list={deadlines} compact empty="No upcoming registration deadlines." />
       </section>
     </>
   )
 }
 
-function Page({ title, children, dashboard = false, narrow = false }) {
+function Page({ title, children, narrow = false, action }) {
   return (
     <section className={'wrap page ' + (narrow ? 'narrow' : '')}>
       <div className="row heading">
         <h1>{title}</h1>
-        {dashboard && <Clock />}
+        {action}
       </div>
       {children}
     </section>
@@ -271,10 +351,10 @@ function Page({ title, children, dashboard = false, narrow = false }) {
 }
 function Field({ label, values, children, ...attrs }) {
   return (
-    <label>
-      {label}
+    <div className="field">
+      <label htmlFor={attrs.id || attrs.name}>{label}</label>
       {values ? (
-        <select {...attrs}>
+        <select id={attrs.name} {...attrs}>
           {values.map((v) => (
             <option key={v} value={v}>
               {v}
@@ -282,21 +362,25 @@ function Field({ label, values, children, ...attrs }) {
           ))}
         </select>
       ) : (
-        children || <input required {...attrs} />
+        children || <input id={attrs.name} required {...attrs} />
       )}
-    </label>
+    </div>
   )
 }
 function Find({ label, value, onChange }) {
   return (
     <label className="find">
-      <span className="sr">{label}</span>
       <Search size={18} />
-      <input type="search" value={value} placeholder={label} onChange={(e) => onChange(e.target.value)} />
+      <input
+        aria-label={label}
+        type="search"
+        value={value}
+        placeholder={label}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </label>
   )
 }
-
 function Catalog() {
   const { published } = useFestival()
   const [options, set] = useState(() => Object.fromEntries(new URLSearchParams(location.search)))
@@ -322,8 +406,15 @@ function Catalog() {
     if (k === 'page') window.scrollTo(0, 0)
   }
   return (
-    <Page title="Events">
-      <div className="tools">
+    <Page
+      title="Events"
+      action={
+        <p className="count" aria-live="polite">
+          {list.length} {list.length === 1 ? 'result' : 'results'}
+        </p>
+      }
+    >
+      <div className="tools filters">
         <Find label="Search by title" value={q} onChange={(v) => change('q', v)} />
         <select aria-label="Format" value={format} onChange={(e) => change('format', e.target.value)}>
           <option value="">All formats</option>
@@ -348,9 +439,6 @@ function Catalog() {
           Clear Filters
         </button>
       </div>
-      <p className="count" aria-live="polite">
-        {list.length} {list.length === 1 ? 'result' : 'results'}
-      </p>
       <Cards list={list.slice((page - 1) * 6, page * 6)} />
       {pages > 1 && (
         <div className="pager">
@@ -368,43 +456,73 @@ function Catalog() {
 }
 
 function Details() {
-  const { events } = useFestival()
+  const { events, me } = useFestival()
   const e = events.find((item) => detail(item) === path)
+  const back = e && !e.published ? (me?.role === 'Admin' ? '/admin' : '/manage-events') : '/events'
   return (
-    <Page title="Event Details" narrow>
+    <Page
+      title="Event Details"
+      action={
+        <a className="link" href={back}>
+          <ArrowLeft size={17} />
+          {nav[me?.role]?.[back] || 'Events'}
+        </a>
+      }
+    >
       {!e ? (
         <Notice error="Event unavailable or you do not have access." />
       ) : (
-        <article className="panel details">
-          <div className="row">
-            <EventIcon event={e} />
+        <article className={'panel details ' + artwork(e)}>
+          <div className="poster">
+            <ObjectArt />
             <Badge event={e} />
           </div>
-          <div className="meta">
-            {e.code} · {e.format}
-          </div>
-          <h2>{e.title}</h2>
-          <p>{e.description}</p>
-          <dl>
-            {Object.entries({
-              Organizer: e.organizer,
-              Capacity: e.capacity + (e.format === 'Workshop' ? ' attendees' : ' teams'),
-              'Entry Fee': money(e.fee),
-              'Opening Time': time(e.opening),
-              'Closing Time': time(e.closing),
-            }).map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
+          <div className="summary">
+            <Meta event={e} />
+            <h2>{e.title}</h2>
+            <p>{e.description}</p>
+            <div className="by">
+              <UserRound size={17} /> Organizer <strong>{e.organizer}</strong>
+            </div>
+            <dl>
+              <div>
+                <dt>
+                  <UsersRound />
+                  Capacity
+                </dt>
+                <dd>
+                  {e.capacity} {e.format === 'Workshop' ? 'attendee' : 'team'}
+                  {e.capacity !== 1 && 's'}
+                </dd>
               </div>
-            ))}
-          </dl>
+              <div>
+                <dt>
+                  <Ticket />
+                  Entry Fee
+                </dt>
+                <dd>{money(e.fee)}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Clock3 />
+                  Opening Time
+                </dt>
+                <dd>{time(e.opening)}</dd>
+              </div>
+              <div>
+                <dt>
+                  <Clock3 />
+                  Closing Time
+                </dt>
+                <dd>{time(e.closing)}</dd>
+              </div>
+            </dl>
+          </div>
         </article>
       )}
     </Page>
   )
 }
-
 function Notice({ error, success }) {
   if (error)
     return (
@@ -457,15 +575,40 @@ function Form({ children, submit, save, success, style = 'panel', reset = false,
       <Notice error={error} success={done && success} />
       <div className="buttons">
         <button className="btn" disabled={busy}>
+          {busy && <LoaderCircle className="spin" size={17} />}
           {save}
         </button>
         {cancel && (
-          <button className="outline" type="button" onClick={cancel}>
+          <button className="outline" type="button" disabled={busy} onClick={cancel}>
             Cancel
           </button>
         )}
       </div>
     </form>
+  )
+}
+
+function Password({ login }) {
+  const [visible, set] = useState(false)
+  return (
+    <Field label="Password" name="password">
+      <div className="password">
+        <input
+          required
+          id="password"
+          name="password"
+          type={visible ? 'text' : 'password'}
+          autoComplete={login ? 'current-password' : 'new-password'}
+        />
+        <button
+          type="button"
+          onClick={() => set(!visible)}
+          aria-label={visible ? 'Hide password' : 'Show password'}
+        >
+          {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+      </div>
+    </Field>
   )
 }
 
@@ -480,20 +623,23 @@ function Account({ mode }) {
       return
     }
     await api(login ? 'login' : 'register', data)
+    sessions?.postMessage('changed')
     const { me } = await api('data')
     location.replace(Object.keys(nav[me.role])[0] || '/')
   }
   const form = (
     <Form submit={submit} save={mode} reset={admin} success={admin ? 'User created.' : ''}>
-      {admin && <h2>Create User</h2>}
+      {admin ? (
+        <h2 className="panelTitle">
+          <UserRoundCog />
+          {mode}
+        </h2>
+      ) : (
+        <h1>{mode}</h1>
+      )}
       {!login && <Field label="Name" name="name" autoComplete="name" />}
       <Field label="Email" name="email" type="email" autoComplete="email" />
-      <Field
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete={login ? 'current-password' : 'new-password'}
-      />
+      <Password login={login} />
       {mode === 'Register' && (
         <>
           <Field label="University" name="university" />
@@ -502,18 +648,28 @@ function Account({ mode }) {
       )}
       {admin && <Field label="Role" name="role" values={['Organizer', 'Judge']} />}
       {!admin && (
-        <a className="link" href={login ? '/register' : '/sign-in'}>
-          {login ? 'Register' : 'Sign In'} <ArrowRight size={16} />
-        </a>
+        <div className="alternate">
+          {login ? 'New participant?' : 'Already registered?'}{' '}
+          <a className="link" href={login ? '/register' : '/sign-in'}>
+            {login ? 'Register' : 'Sign In'}
+          </a>
+        </div>
       )}
     </Form>
   )
   return admin ? (
     form
   ) : (
-    <Page title={mode} narrow>
+    <section className="account wrap">
+      <div className="accountArt">
+        <Landscape />
+        <div>
+          <FestivalTitle />
+          <FestivalInfo />
+        </div>
+      </div>
       {form}
-    </Page>
+    </section>
   )
 }
 
@@ -530,58 +686,161 @@ function Profile() {
         success="Profile saved."
       >
         <Field label="Name" name="name" defaultValue={me.name} />
-        <Field label="Email" value={me.email} disabled />
         <Field label="University" name="university" defaultValue={me.university} />
-        <Field label="Academic Division" value={me.division} disabled />
+        <Field label="Email" name="email" value={me.email} disabled />
+        <Field label="Academic Division" name="division" value={me.division} disabled />
       </Form>
     </Page>
+  )
+}
+
+function Avatar({ person }) {
+  return (
+    <span className={'avatar ' + person.role} aria-hidden="true">
+      {person.name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((n) => n[0])
+        .join('')
+        .toUpperCase()}
+    </span>
   )
 }
 function Participant() {
   const { me, published } = useFestival()
   return (
-    <Page title="Participant Dashboard" dashboard>
+    <Page title="Participant Dashboard">
       <div className="panel row personal">
+        <Avatar person={me} />
         <div>
           <h2>{me.name}</h2>
           <p>
             {me.email} · {me.university} · Division {me.division}
           </p>
         </div>
-        <a href="/profile" className="link">
-          My Profile <ArrowRight size={17} />
+        <a href="/profile" className="outline">
+          My Profile <ArrowUpRight size={16} />
         </a>
       </div>
       <h2 className="sectionTitle">Open events</h2>
-      <Cards list={published.filter((e) => e.state === 'Open').sort(byClosing)} />
+      <Cards
+        list={published.filter((e) => e.state === 'Open').sort(byClosing)}
+        empty="No events are open for registration."
+      />
     </Page>
   )
 }
 
+const tileIcons = {
+  Open: CircleCheck,
+  Closed: Timer,
+  Upcoming: Hourglass,
+  Draft: FilePenLine,
+  Participant: GraduationCap,
+  Organizer: CalendarRange,
+  Admin: Settings2,
+  Judge: Gavel,
+}
 function Totals({ labels, list, field }) {
   return (
     <div className="totals">
-      {labels.map((label) => (
-        <div className="panel" key={label}>
-          {label}
-          <b>{list.filter((x) => x[field] === label).length}</b>
-        </div>
-      ))}
+      {labels.map((label) => {
+        const Icon = tileIcons[label]
+        return (
+          <div className={'panel ' + label} key={label}>
+            <span className="tileLabel">
+              <Icon size={20} />
+              {label}
+            </span>
+            <b>{list.filter((x) => x[field] === label).length}</b>
+          </div>
+        )
+      })}
     </div>
   )
 }
+
 function Organizer() {
   const { events } = useFestival()
+  const owned = events.filter((e) => e.own)
   return (
-    <Page title="Organizer Dashboard" dashboard>
+    <Page title="Organizer Dashboard">
+      <Totals labels={states} list={owned} field="state" />
       <div className="row sectionTitle">
         <h2>My events</h2>
-        <a className="link" href="/manage-events">
+        <a href="/manage-events" className="link">
           Manage Events <ArrowRight size={17} />
         </a>
       </div>
-      <Totals list={events.filter((e) => e.own)} labels={states} field="state" />
+      <Records list={owned} />
     </Page>
+  )
+}
+
+function Records({ list, manage = false, edit }) {
+  const { reload, clock, me } = useFestival()
+  const [failure, fail] = useState(null)
+  const [saving, setSaving] = useState('')
+  async function publish(e) {
+    fail(null)
+    setSaving(e.code)
+    try {
+      await api('events/' + e.code + '/' + (e.published ? 'unpublish' : 'publish'), {})
+      await reload()
+    } catch (err) {
+      fail({ code: e.code, message: err.message })
+    } finally {
+      setSaving('')
+    }
+  }
+  if (!list.length) return <div className="empty">No matching events.</div>
+  return (
+    <div className="records">
+      {list.map((e) => (
+        <article className="panel record" key={e.code}>
+          <div className="recordContent">
+            <a className="recordTitle" href={detail(e)}>
+              <span className={'thumb ' + artwork(e)}>
+                <ObjectArt />
+              </span>
+              <div>
+                <Meta event={e} />
+                <h3>{e.title}</h3>
+              </div>
+            </a>
+            <Badge event={e} />
+            <div className="schedule">
+              {me.role === 'Admin' ? <span>{e.organizer}</span> : <span>Closing Time</span>}
+              {time(e.closing)}
+            </div>
+            {manage ? (
+              <div className="buttons">
+                <button className="outline" onClick={() => edit(e)}>
+                  <Pencil size={15} />
+                  Edit
+                </button>
+                {clock < e.opening && (
+                  <button
+                    className={'small ' + (e.published ? 'outline' : 'btn')}
+                    disabled={!!saving}
+                    onClick={() => publish(e)}
+                  >
+                    {saving === e.code && <LoaderCircle className="spin" size={16} />}
+                    {e.published ? 'Unpublish' : 'Publish'}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <ArrowUpRight className="go" size={18} />
+            )}
+          </div>
+          {failure?.code === e.code && <Notice error={failure.message} />}
+          {manage && !e.published && clock >= e.opening && (
+            <small>Set a future opening time to publish this draft.</small>
+          )}
+        </article>
+      ))}
+    </div>
   )
 }
 
@@ -599,13 +858,23 @@ function EventForm({ event: e, close }) {
   }
   return (
     <Form submit={submit} save="Save" cancel={close}>
-      <h2>{e ? 'Edit ' + e.code : 'Create Event'}</h2>
+      <h2 className="panelTitle">
+        <FilePenLine />
+        {e ? 'Edit ' + e.code : 'Create Event'}
+      </h2>
+      {fixed && <small>Only the title and description can change after registration opens.</small>}
       <div className="two">
-        <Field label="Event Code" name="code" disabled={!!e} defaultValue={e?.code} />
+        <Field
+          label="Event Code"
+          name="code"
+          disabled={!!e}
+          defaultValue={e?.code}
+          placeholder="Uppercase letters and digits"
+        />
         <Field label="Title" name="title" defaultValue={e?.title} />
       </div>
-      <Field label="Description">
-        <textarea required rows="3" name="description" defaultValue={e?.description} />
+      <Field label="Description" name="description">
+        <textarea required id="description" rows="3" name="description" defaultValue={e?.description} />
       </Field>
       <div className="three">
         <Field label="Format" name="format" disabled={fixed} values={formats} defaultValue={e?.format} />
@@ -617,6 +886,7 @@ function EventForm({ event: e, close }) {
           max="22"
           disabled={fixed}
           defaultValue={e?.capacity}
+          placeholder="1–22 entries"
         />
         <Field
           label="Entry Fee"
@@ -626,6 +896,7 @@ function EventForm({ event: e, close }) {
           max="4000"
           disabled={fixed}
           defaultValue={e?.fee}
+          placeholder="PKR 0–4,000"
         />
       </div>
       <div className="two">
@@ -650,86 +921,56 @@ function EventForm({ event: e, close }) {
 }
 
 function Manage() {
-  const { events, reload, clock } = useFestival()
+  const { events } = useFestival()
   const [q, search] = useState('')
-  const [editing, edit] = useState(null)
-  const [error, fail] = useState(null)
+  const query = new URLSearchParams(location.search)
+  const [editing, edit] = useState(query.get('edit') || (query.has('create') ? 'new' : null))
+  const event = events.find((e) => e.own && e.code === editing)
   const owned = events.filter((e) => e.own && (includes(e.title, q) || includes(e.code, q)))
   function show(e) {
-    fail(null)
-    edit(e)
+    history.replaceState(null, '', path + (e ? '?edit=' + e.code : e === false ? '?create' : ''))
+    edit(e ? e.code : e === false ? 'new' : null)
     window.scrollTo(0, 0)
   }
-  async function publish(e) {
-    fail(null)
-    try {
-      await api('events/' + e.code + '/' + (e.published ? 'unpublish' : 'publish'), {})
-      await reload()
-    } catch (err) {
-      fail({ code: e.code, message: err.message })
-    }
-  }
   return (
-    <Page title="Manage Events">
-      {editing !== null ? (
-        <EventForm
-          event={editing}
-          close={() => {
-            edit(null)
-            search('')
-          }}
-        />
+    <Page title="Manage Events" narrow={!!editing}>
+      {editing ? (
+        editing === 'new' || event ? (
+          <EventForm
+            event={event}
+            close={() => {
+              show(null)
+              search('')
+            }}
+          />
+        ) : (
+          <>
+            <Notice error="Event unavailable or you do not have access." />
+            <a className="link" href={path}>
+              Manage Events
+            </a>
+          </>
+        )
       ) : (
         <>
           <div className="tools">
             <Find label="Search by title or code" value={q} onChange={search} />
             <button className="btn" onClick={() => show(false)}>
-              <Plus size={17} />
+              <Plus size={18} />
               Create Event
             </button>
           </div>
-          {!owned.length && <div className="empty">No matching events.</div>}
-          {owned.map((e) => (
-            <div className="panel record" key={e.code}>
-              <div className="row">
-                <div>
-                  <div className="meta">
-                    {e.code} · {e.format}
-                  </div>
-                  <a className="recordTitle" href={detail(e)}>
-                    {e.title}
-                  </a>
-                </div>
-                <Badge event={e} />
-                <div className="buttons">
-                  <button className="outline" onClick={() => show(e)}>
-                    <Pencil size={15} />
-                    Edit
-                  </button>
-                  {clock < e.opening && (
-                    <button className="btn small" onClick={() => publish(e)}>
-                      {e.published ? 'Unpublish' : 'Publish'}
-                    </button>
-                  )}
-                </div>
-              </div>
-              {error?.code === e.code && <Notice error={error.message} />}
-              {!e.published && clock >= e.opening && (
-                <small>Reschedule before publishing. The opening time has passed.</small>
-              )}
-            </div>
-          ))}
+          <Records list={owned} manage edit={show} />
         </>
       )}
     </Page>
   )
 }
-
 function Admin() {
   const { clock, first, title, locked, events, users, reload } = useFestival()
   const drafts = events.filter((e) => !e.published)
   return (
-    <Page title="Admin Dashboard" dashboard>
+    <Page title="Admin Dashboard">
       <div className="two">
         <Form
           save="Save"
@@ -739,7 +980,10 @@ function Admin() {
             await reload()
           }}
         >
-          <h2>Festival</h2>
+          <h2 className="panelTitle">
+            <CalendarRange />
+            Festival
+          </h2>
           <Field label="Festival Title" name="title" defaultValue={title} />
           <Field
             label="First Festival Date"
@@ -765,7 +1009,10 @@ function Admin() {
               await reload()
             }}
           >
-            <h2>Festival clock</h2>
+            <h2 className="panelTitle">
+              <Clock3 />
+              Festival clock
+            </h2>
             <Field label="Festival Clock" name="clock" type="datetime-local" defaultValue={clock} />
             <small>Select a later date and time in PKT. This cannot be reversed.</small>
           </Form>
@@ -774,15 +1021,10 @@ function Admin() {
       <h2 className="sectionTitle">Events by state</h2>
       <Totals labels={states} list={events} field="state" />
       {drafts.length > 0 && (
-        <div className="panel">
-          <h3>Drafts</h3>
-          {drafts.map((e) => (
-            <a href={detail(e)} className="userRow" key={e.code}>
-              {e.code} · {e.title}
-              <span>{e.organizer} ↗</span>
-            </a>
-          ))}
-        </div>
+        <>
+          <h2 className="sectionTitle">Drafts</h2>
+          <Records list={drafts} />
+        </>
       )}
       <div className="row sectionTitle">
         <h2>Accounts by role</h2>
@@ -819,11 +1061,12 @@ function Users() {
           <div className="panel">
             {list.map((u) => (
               <div className="userRow" key={u._id}>
+                <Avatar person={u} />
                 <div>
                   {u.name}
                   <small>{u.email}</small>
                 </div>
-                <span>{u.role}</span>
+                <span className={'role ' + u.role}>{u.role}</span>
               </div>
             ))}
             {!list.length && 'No matching users.'}

@@ -58,7 +58,8 @@ api.post('/logout', async (req, res) => {
 
 async function createUser(req, res) {
   const b = req.body
-  const participant = req.path === '/register'
+  // Use the matched route, regardless of casing or a trailing slash.
+  const participant = req.route.path === '/register'
   if (participant)
     check(b.role === undefined || b.role === 'Participant', 'Registration is for participants only.')
   else check(['Organizer', 'Judge'].includes(b.role), 'Choose Organizer or Judge.')
