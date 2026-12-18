@@ -1,3 +1,5 @@
+import { act, advance, view } from '../participation.js'
+import { ObjectId } from 'mongodb'
 import express from 'express'
 import { randomBytes, createHash } from 'node:crypto'
 import { users, sessions, festivals, hash, matches } from '../db.js'
@@ -99,9 +101,9 @@ async function loadFestival() {
 // A single festival document keeps the clock, events and date lock consistent.
 // Retry with fresh data if another organizer or the admin saved concurrently.
 async function update(change, res) {
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 30; i++) {
     const f = await loadFestival()
-    change(f)
+    if (change(f) === false) return res.sendStatus(204)
     const revision = f.revision++
     const result = await festivals.replaceOne({ _id: 'P02', revision }, f)
     if (result.matchedCount) return res.sendStatus(204)
@@ -114,7 +116,7 @@ api.post('/clock', role('Admin'), (req, res) =>
   update((f) => {
     const clock = date(req.body.clock, 'festival clock')
     check(f.clock && clock > f.clock, 'Choose a time later than the current festival clock.')
-    f.clock = clock
+    advance(f, clock)
   }, res),
 )
 
@@ -125,6 +127,18 @@ api.patch('/events/:code', role('Organizer'), eventAction('edit'))
 for (const action of ['publish', 'unpublish']) {
   api.post('/events/:code/' + action, role('Organizer'), eventAction(action))
 }
+
+api.post('/participate', async (req, res) => {
+  check(req.user, 'Sign in first.', 401)
+  const recipient =
+    req.body.action === 'invite'
+      ? await users.findOne(
+          { role: 'Participant', email: text(req.body.email, 'Email').toLowerCase() },
+          { projection: { _id: 1 } },
+        )
+      : null
+  return update((f) => act(f, req.user, req.body, recipient), res)
+})
 
 api.get('/data', async (req, res) => {
   const me = req.user || null
@@ -144,7 +158,15 @@ api.get('/data', async (req, res) => {
       own: owner === String(me?._id),
       state: state(e, f.clock),
     }))
+  const { data, ids } = view(f, me, events)
+  if (ids) {
+    const members = await users
+      .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { name: 1, email: 1 } })
+      .toArray()
+    data.people = Object.fromEntries(members.map((u) => [String(u._id), u.name + ' (' + u.email + ')']))
+  }
   res.json({
+    ...data,
     me,
     users: admin ? people : undefined,
     events,

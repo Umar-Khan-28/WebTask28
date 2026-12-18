@@ -107,6 +107,8 @@ function Header() {
   const { me } = useFestival()
   const [open, toggle] = useState(false)
   const links = { '/': 'Home', '/events': 'Events', ...nav[me?.role] }
+  const unread = useFestival().notices?.filter((n) => !n.read).length
+  if (unread) links['/participant'] = 'Dashboard (' + unread + ')'
   async function logout() {
     try {
       await api('logout', {})
@@ -234,6 +236,7 @@ function Cards({ list, compact = false, empty }) {
               )}
             </div>
           </div>
+          <SpaceInfo e={e} />
           <div className="closing">
             <Clock3 size={16} />
             <span>
@@ -520,6 +523,7 @@ function Details() {
           </div>
         </article>
       )}
+      {e && <Participation e={e} />}
     </Page>
   )
 }
@@ -706,10 +710,317 @@ function Avatar({ person }) {
     </span>
   )
 }
+const sections = {
+  '/participant': 'Overview',
+  '/teams': 'My Teams',
+  '/invitations': 'Invitations',
+  '/entries': 'My Entries',
+  '/notifications': 'Notifications',
+}
+function Hub() {
+  const { notices, used } = useFestival()
+  const unread = notices.filter((n) => !n.read).length
+  return (
+    <div className="hub">
+      <div className="pass">
+        <div>
+          <strong>{4 - used} of 4 remaining</strong>
+          <p>{used} confirmed · Festival allowance</p>
+        </div>
+        <div className="ticks">
+          {[0, 1, 2, 3].map((n) => (
+            <i key={n} className={n < used ? 'taken' : ''} />
+          ))}
+        </div>
+      </div>
+      <div className="tabs">
+        {Object.entries(sections).map(([url, label]) => (
+          <a key={url} href={url} aria-current={path === url ? 'page' : undefined}>
+            {label}
+            {url === '/notifications' ? ' (' + unread + ')' : ''}
+          </a>
+        ))}
+      </div>
+    </div>
+  )
+}
+function Action({ label, action, code, id, team, children }) {
+  const { reload } = useFestival()
+  return (
+    <Form
+      style="command"
+      reset
+      save={label}
+      submit={async (fields) => {
+        await api('participate', { action, code, id, team, ...fields })
+        await reload()
+      }}
+    >
+      {children}
+    </Form>
+  )
+}
+function SpaceInfo({ e }) {
+  return e.free === undefined ? null : (
+    <div className="spaceInfo">
+      <span>
+        {e.free} of {e.capacity} vacant
+      </span>
+      <span>{e.waiting} waiting</span>
+      {e.mine && <strong>{e.mine}</strong>}
+    </div>
+  )
+}
+function Entry({ x, e, owner = false, position }) {
+  const { me, people } = useFestival()
+  const live = ['Waiting', 'Confirmed'].includes(x.status)
+  return (
+    <article className="claim">
+      <div className="lineup">
+        <a className="link" href={detail(e)}>
+          {x.code} · {x.name || e.title}
+        </a>
+        <strong className={'decision ' + x.status}>{x.status}</strong>
+      </div>
+      <p>
+        {position && 'Queue #' + position + ' · '}Entry #{x.id} · Division {x.division}
+      </p>
+      {x.team && (
+        <>
+          <p>Captain · {people[x.captain]}</p>
+          <p>Original roster · {x.members.map((id) => people[id]).join(', ')}</p>
+        </>
+      )}
+      {!x.team && <p>Entrant · {people[x.captain]}</p>}
+      <p>
+        Submitted {time(x.submitted)}
+        {x.confirmed && ' · Confirmed ' + time(x.confirmed)}
+      </p>
+      {x.reason && <p>Withdrawal reason · {x.reason}</p>}
+      {!!x.blocked?.length && (
+        <p className="blocked">At limit (4/4) · {x.blocked.map((id) => people[id]).join(', ')}</p>
+      )}
+      {live && e.state === 'Open' && (owner || me._id === x.captain) && (
+        <Action label="Withdraw" action="withdraw" code={x.code} id={x.id}>
+          {owner && <Field name="reason" id={'reason' + x.id} label="Withdrawal reason" />}
+        </Action>
+      )}
+    </article>
+  )
+}
+function Team({ t, e }) {
+  const { people, me, invites } = useFestival()
+  const captain = t.captain === me._id
+  const unlocked = t.status === 'Not entered' && e.state === 'Open'
+  const pending = invites.filter((i) => i.team === t.id && i.status === 'Pending')
+  return (
+    <div className="claim">
+      <div className="lineup">
+        <a className="link" href={detail(e)}>
+          {e.code} · {t.name}
+        </a>
+        <strong>{t.status}</strong>
+      </div>
+      <p>Accepted roster · {t.members.length}/5</p>
+      {t.members.map((id) => (
+        <div key={id} className="member">
+          {people[id]} {id === t.captain && <strong>Captain</strong>}
+        </div>
+      ))}
+      <p>Outstanding invitations · {pending.length}</p>
+      {pending.map((i) => (
+        <div className="lineup" key={i.id}>
+          {people[i.to]}
+          {captain && unlocked && (
+            <Action label="Revoke" action="revoke" team={t.id} code={e.code} id={i.id} />
+          )}
+        </div>
+      ))}
+      {unlocked &&
+        (captain ? (
+          <>
+            {t.members.length < 5 && (
+              <Action label="Invite" action="invite" team={t.id} code={e.code}>
+                <Field name="email" id={'email' + t.id} label="Participant email" type="email" />
+              </Action>
+            )}
+            {t.members.length > 1 && (
+              <Action label="Transfer Captaincy" action="transfer" team={t.id} code={e.code}>
+                <Field label="New captain" id={'new' + t.id}>
+                  <select id={'new' + t.id} name="member" required defaultValue="">
+                    <option value="" disabled>
+                      Select a member
+                    </option>
+                    {t.members
+                      .slice()
+                      .filter((id) => id !== me._id)
+                      .map((id) => (
+                        <option value={id} key={id}>
+                          {people[id]}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              </Action>
+            )}
+            {t.members.length < 3 ? (
+              <p>At least 3 accepted members are required to enter.</p>
+            ) : (
+              <Action
+                label={e.free ? 'Enter Team' : 'Join Waiting List'}
+                action="enter"
+                team={t.id}
+                code={e.code}
+              />
+            )}
+          </>
+        ) : (
+          <Action label="Leave Team" action="leave" team={t.id} code={e.code} />
+        ))}
+    </div>
+  )
+}
+function Participation({ e }) {
+  const { me, teams, entries, used } = useFestival()
+  if (e.free === undefined) return null
+  const owner = me.role === 'Organizer'
+  const t = teams?.find((t) => t.code === e.code)
+  const active = entries?.find((x) => x.code === e.code && ['Waiting', 'Confirmed'].includes(x.status))
+  return (
+    <section className="panel ledger">
+      <div className="lineup">
+        <h2>{owner ? 'Event entries' : 'Registration'}</h2>
+        <strong>{owner ? e.capacity - e.free + ' occupied' : 4 - used + ' of 4 remaining'}</strong>
+      </div>
+      <SpaceInfo e={e} />
+      {owner ? (
+        e.claims.length ? (
+          e.claims.map((x, n) => (
+            <Entry key={x.id} e={e} x={x} owner position={x.status === 'Waiting' ? n + 1 : null} />
+          ))
+        ) : (
+          <p>No entries yet.</p>
+        )
+      ) : (
+        <>
+          {t && <Team e={e} t={t} />}
+          {active ? (
+            <Entry e={e} x={active} />
+          ) : (
+            e.state === 'Open' &&
+            !t &&
+            (e.format === 'Workshop' ? (
+              <Action action="enter" label={e.free ? 'Request Place' : 'Join Waiting List'} code={e.code} />
+            ) : (
+              <>
+                <Action action="create" label="Create Team" code={e.code}>
+                  <Field label="Team name" name="name" />
+                </Action>
+                <a className="link" href="/invitations">
+                  Review invitations →
+                </a>
+              </>
+            ))
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+function Workspace() {
+  const { teams, events, entries, notices, me, people, invites } = useFestival()
+  const event = (x) => events.find((e) => e.code === x.code)
+  const groups = path === '/invitations' ? ['Received', 'Sent'] : ['']
+  return (
+    <Page
+      title={sections[path]}
+      action={
+        <a className="link" href="/events">
+          Browse Events →
+        </a>
+      }
+    >
+      <Hub />
+      {groups.map((group) => {
+        const list = group
+          ? invites.filter((i) => (group === 'Sent' ? i.from : i.to) === me._id)
+          : path === '/teams'
+            ? teams
+            : path === '/entries'
+              ? entries
+              : notices
+        return (
+          <section key={group} className="ledger panel">
+            {group && <h2>{group}</h2>}
+            {!list.length && (
+              <p>
+                {path === '/teams' ? 'Open a competition in Events to create a team.' : 'No records yet.'}
+              </p>
+            )}
+            {list.map((x) => {
+              if (path === '/teams') return <Team key={x.id} t={x} e={event(x)} />
+              if (path === '/entries') return <Entry key={x.id} x={x} e={event(x)} />
+              return (
+                <article className="claim" key={x.id}>
+                  <div className="lineup">
+                    <a href={detail(event(x))} className="link">
+                      {x.code} · {x.name || event(x).title}
+                      {x.entry ? ' · Entry #' + x.entry : ''}
+                    </a>
+                    <strong>{group ? x.status : x.read ? 'Read' : 'Unread'}</strong>
+                  </div>
+                  <p>{time(x.at)}</p>
+                  {group ? (
+                    <>
+                      <p>
+                        From {people[x.from]} to {people[x.to]}
+                      </p>
+                      {x.resolved && (
+                        <p>
+                          {x.status} · {time(x.resolved)}
+                        </p>
+                      )}
+                      {x.status === 'Pending' && (
+                        <div className="buttons">
+                          {(group === 'Received'
+                            ? ['Accept', 'Decline']
+                            : teams.some((t) => t.id === x.team && t.captain === me._id)
+                              ? ['Revoke']
+                              : []
+                          ).map((label) => (
+                            <Action
+                              key={label}
+                              label={label}
+                              action={label.toLowerCase()}
+                              team={x.team}
+                              code={x.code}
+                              id={x.id}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <p>{x.action}</p>
+                      {!x.read && <Action label="Mark as Read" action="read" id={x.id} />}
+                    </>
+                  )}
+                </article>
+              )
+            })}
+          </section>
+        )
+      })}
+    </Page>
+  )
+}
+
 function Participant() {
   const { me, published } = useFestival()
   return (
     <Page title="Participant Dashboard">
+      <Hub />
       <div className="panel row personal">
         <Avatar person={me} />
         <div>
@@ -808,7 +1119,14 @@ function Records({ list, manage = false, edit }) {
                 <h3>{e.title}</h3>
               </div>
             </a>
-            <Badge event={e} />
+            <div>
+              <Badge event={e} />
+              {e.own && (
+                <a className="link claimsLink" href={detail(e)}>
+                  Entries →
+                </a>
+              )}
+            </div>
             <div className="schedule">
               {me.role === 'Admin' ? <span>{e.organizer}</span> : <span>Closing Time</span>}
               {time(e.closing)}
@@ -1091,6 +1409,7 @@ function Route() {
   if (path === '/sign-in' || path === '/register')
     return <Account mode={path === '/register' ? 'Register' : 'Sign In'} />
   if (path.startsWith('/events/')) return <Details />
+  if (sections[path] && me?.role === 'Participant' && path !== '/participant') return <Workspace />
   const View = pages[path]
   if (!View)
     return (
