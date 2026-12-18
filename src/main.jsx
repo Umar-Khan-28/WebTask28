@@ -32,6 +32,11 @@ import {
   Settings2,
   UserRoundCog,
   LoaderCircle,
+  Bell,
+  LayoutGrid,
+  Mail,
+  LockKeyhole,
+  University,
 } from 'lucide-react'
 import './style.css'
 
@@ -104,11 +109,10 @@ function Clock() {
 }
 
 function Header() {
-  const { me } = useFestival()
+  const { me, notices } = useFestival()
   const [open, toggle] = useState(false)
   const links = { '/': 'Home', '/events': 'Events', ...nav[me?.role] }
-  const unread = useFestival().notices?.filter((n) => !n.read).length
-  if (unread) links['/participant'] = 'Dashboard (' + unread + ')'
+  const unread = notices?.filter((n) => !n.read).length
   async function logout() {
     try {
       await api('logout', {})
@@ -148,18 +152,23 @@ function Header() {
               <a
                 key={url}
                 aria-current={
-                  path === url || (url === '/events' && path.startsWith('/events/')) ? 'page' : undefined
+                  path === url ||
+                  (url === '/events' && path.startsWith('/events/')) ||
+                  (url === '/participant' && sections[path])
+                    ? 'page'
+                    : undefined
                 }
                 href={url}
               >
                 {label}
+                {url === '/participant' && !!unread && <span className="unread"> {unread}</span>}
               </a>
             ))}
           </nav>
           <div className="actions">
             {me ? (
               <>
-                <span className="identity">
+                <span className="identity" title={me.name}>
                   {me.name}
                   <small>
                     {me.role}
@@ -216,12 +225,30 @@ function Meta({ event: e }) {
     </div>
   )
 }
+// Set local coordinates without rendering the entire catalog on each pointer move.
+function point(event) {
+  const target = event.currentTarget
+  if (event.type === 'pointerleave') {
+    target.style.removeProperty('--px')
+    target.style.removeProperty('--py')
+  } else if (event.pointerType === 'mouse' && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    const rect = target.getBoundingClientRect()
+    target.style.setProperty('--px', (event.clientX - rect.left) / rect.width - 0.5)
+    target.style.setProperty('--py', (event.clientY - rect.top) / rect.height - 0.5)
+  }
+}
 function Cards({ list, compact = false, empty }) {
   if (!list.length) return <div className="empty">{empty || 'No events match your selection.'}</div>
   return (
     <div className="cards">
       {list.map((e) => (
-        <a href={detail(e)} key={e.code} className={'card ' + artwork(e)}>
+        <a
+          href={detail(e)}
+          key={e.code}
+          className={'card ' + artwork(e)}
+          onPointerMove={point}
+          onPointerLeave={point}
+        >
           <div className="cardTop">
             <ObjectArt />
             <div className="cardCopy">
@@ -254,6 +281,17 @@ function Cards({ list, compact = false, empty }) {
 function Landscape() {
   return (
     <div className="landscape" aria-hidden="true">
+      <svg className="trails" viewBox="0 0 1983 793" fill="none">
+        <path pathLength="100" d="M1301 560 A277 261 0 1 1 1489 553" />
+        <path
+          pathLength="100"
+          d="M1818 794 C1782 730 1513 698 1487 655 S1599 623 1585 596 S1423 570 1410 551"
+        />
+        <path
+          pathLength="100"
+          d="M831 795 C870 708 1003 702 1119 677 S1249 622 1136 624 S1124 594 1013 579 S957 568 972 553 S881 528 947 512"
+        />
+      </svg>
       <div className="embers">
         {Array.from({ length: 22 }, (_, i) => (
           <i
@@ -311,7 +349,7 @@ function Home() {
     .slice(0, 3)
   return (
     <>
-      <section className="hero">
+      <section className="hero" onPointerMove={point} onPointerLeave={point}>
         <Landscape />
         <div className="wrap stage">
           <div className="intro">
@@ -352,10 +390,11 @@ function Page({ title, children, narrow = false, action }) {
     </section>
   )
 }
-function Field({ label, values, children, ...attrs }) {
+function Field({ label, values, children, icon: Icon, ...attrs }) {
   return (
-    <div className="field">
+    <div className={Icon ? 'field hasIcon' : 'field'}>
       <label htmlFor={attrs.id || attrs.name}>{label}</label>
+      {Icon && <Icon size={18} aria-hidden="true" />}
       {values ? (
         <select id={attrs.name} {...attrs}>
           {values.map((v) => (
@@ -595,7 +634,7 @@ function Form({ children, submit, save, success, style = 'panel', reset = false,
 function Password({ login }) {
   const [visible, set] = useState(false)
   return (
-    <Field label="Password" name="password">
+    <Field label="Password" name="password" icon={LockKeyhole}>
       <div className="password">
         <input
           required
@@ -641,16 +680,16 @@ function Account({ mode }) {
       ) : (
         <h1>{mode}</h1>
       )}
-      {!login && <Field label="Name" name="name" autoComplete="name" />}
-      <Field label="Email" name="email" type="email" autoComplete="email" />
+      {!login && <Field label="Name" name="name" autoComplete="name" icon={UserRound} />}
+      <Field label="Email" name="email" type="email" autoComplete="email" icon={Mail} />
       <Password login={login} />
       {mode === 'Register' && (
         <>
-          <Field label="University" name="university" />
-          <Field label="Academic Division" name="division" values={['A', 'B', 'C']} />
+          <Field label="University" name="university" icon={University} autoComplete="organization" />
+          <Field label="Academic Division" name="division" icon={GraduationCap} values={['A', 'B', 'C']} />
         </>
       )}
-      {admin && <Field label="Role" name="role" values={['Organizer', 'Judge']} />}
+      {admin && <Field label="Role" name="role" icon={UserRoundCog} values={['Organizer', 'Judge']} />}
       {!admin && (
         <div className="alternate">
           {login ? 'New participant?' : 'Already registered?'}{' '}
@@ -689,10 +728,10 @@ function Profile() {
         save="Save"
         success="Profile saved."
       >
-        <Field label="Name" name="name" defaultValue={me.name} />
-        <Field label="University" name="university" defaultValue={me.university} />
-        <Field label="Email" name="email" value={me.email} disabled />
-        <Field label="Academic Division" name="division" value={me.division} disabled />
+        <Field label="Name" name="name" icon={UserRound} defaultValue={me.name} />
+        <Field label="University" name="university" icon={University} defaultValue={me.university} />
+        <Field label="Email" name="email" icon={Mail} value={me.email} disabled />
+        <Field label="Academic Division" name="division" icon={GraduationCap} value={me.division} disabled />
       </Form>
     </Page>
   )
@@ -711,11 +750,11 @@ function Avatar({ person }) {
   )
 }
 const sections = {
-  '/participant': 'Overview',
-  '/teams': 'My Teams',
-  '/invitations': 'Invitations',
-  '/entries': 'My Entries',
-  '/notifications': 'Notifications',
+  '/participant': ['Overview', LayoutGrid],
+  '/teams': ['My Teams', UsersRound],
+  '/invitations': ['Invitations', Mail],
+  '/entries': ['My Entries', Ticket],
+  '/notifications': ['Notifications', Bell],
 }
 function Hub() {
   const { notices, used } = useFestival()
@@ -727,17 +766,18 @@ function Hub() {
           <strong>{4 - used} of 4 remaining</strong>
           <p>{used} confirmed · Festival allowance</p>
         </div>
-        <div className="ticks">
+        <div className="ticks" aria-hidden="true">
           {[0, 1, 2, 3].map((n) => (
             <i key={n} className={n < used ? 'taken' : ''} />
           ))}
         </div>
       </div>
       <div className="tabs">
-        {Object.entries(sections).map(([url, label]) => (
+        {Object.entries(sections).map(([url, [label, Icon]]) => (
           <a key={url} href={url} aria-current={path === url ? 'page' : undefined}>
+            <Icon size={17} aria-hidden="true" />
             {label}
-            {url === '/notifications' ? ' (' + unread + ')' : ''}
+            {url === '/notifications' && <span className={unread ? 'unread' : ''}> ({unread})</span>}
           </a>
         ))}
       </div>
@@ -748,7 +788,7 @@ function Action({ label, action, code, id, team, children }) {
   const { reload } = useFestival()
   return (
     <Form
-      style="command"
+      style={'command ' + action}
       reset
       save={label}
       submit={async (fields) => {
@@ -767,7 +807,11 @@ function SpaceInfo({ e }) {
         {e.free} of {e.capacity} vacant
       </span>
       <span>{e.waiting} waiting</span>
-      {e.mine && <strong>{e.mine}</strong>}
+      {e.mine && (
+        <strong className="decision" data-status={e.mine}>
+          {e.mine}
+        </strong>
+      )}
     </div>
   )
 }
@@ -780,10 +824,12 @@ function Entry({ x, e, owner = false, position }) {
         <a className="link" href={detail(e)}>
           {x.code} · {x.name || e.title}
         </a>
-        <strong className={'decision ' + x.status}>{x.status}</strong>
+        <strong className="decision" data-status={x.status}>
+          {x.status}
+        </strong>
       </div>
-      <p>
-        {position && 'Queue #' + position + ' · '}Entry #{x.id} · Division {x.division}
+      <p className="entryId">
+        {position && <b>Queue #{position} · </b>}Entry #{x.id} · Division {x.division}
       </p>
       {x.team && (
         <>
@@ -792,10 +838,16 @@ function Entry({ x, e, owner = false, position }) {
         </>
       )}
       {!x.team && <p>Entrant · {people[x.captain]}</p>}
-      <p>
-        Submitted {time(x.submitted)}
-        {x.confirmed && ' · Confirmed ' + time(x.confirmed)}
-      </p>
+      <div className="timing">
+        <span>
+          <Clock3 size={15} /> Submitted {time(x.submitted)}
+        </span>
+        {x.confirmed && (
+          <span>
+            <CircleCheck size={15} /> Confirmed {time(x.confirmed)}
+          </span>
+        )}
+      </div>
       {x.reason && <p>Withdrawal reason · {x.reason}</p>}
       {!!x.blocked?.length && (
         <p className="blocked">At limit (4/4) · {x.blocked.map((id) => people[id]).join(', ')}</p>
@@ -814,70 +866,80 @@ function Team({ t, e }) {
   const unlocked = t.status === 'Not entered' && e.state === 'Open'
   const pending = invites.filter((i) => i.team === t.id && i.status === 'Pending')
   return (
-    <div className="claim">
+    <article className="claim team">
       <div className="lineup">
         <a className="link" href={detail(e)}>
           {e.code} · {t.name}
         </a>
-        <strong>{t.status}</strong>
+        <strong className="decision" data-status={t.status}>
+          {t.status}
+        </strong>
       </div>
-      <p>Accepted roster · {t.members.length}/5</p>
-      {t.members.map((id) => (
-        <div key={id} className="member">
-          {people[id]} {id === t.captain && <strong>Captain</strong>}
-        </div>
-      ))}
-      <p>Outstanding invitations · {pending.length}</p>
-      {pending.map((i) => (
-        <div className="lineup" key={i.id}>
-          {people[i.to]}
-          {captain && unlocked && (
-            <Action label="Revoke" action="revoke" team={t.id} code={e.code} id={i.id} />
+      <div className="roster">
+        <div>
+          <h3>
+            <UsersRound size={17} />
+            Accepted roster · {t.members.length}/5
+          </h3>
+          {t.members.map((id) => (
+            <div key={id} className="member">
+              <span>{people[id]}</span>
+              {id === t.captain && <strong>Captain</strong>}
+            </div>
+          ))}
+          {unlocked && captain && t.members.length > 1 && (
+            <Action label="Transfer Captaincy" action="transfer" team={t.id} code={e.code}>
+              <Field label="New captain" id={'new' + t.id}>
+                <select id={'new' + t.id} name="member" required defaultValue="">
+                  <option value="" disabled>
+                    Select a member
+                  </option>
+                  {t.members
+                    .filter((id) => id !== me._id)
+                    .map((id) => (
+                      <option value={id} key={id}>
+                        {people[id]}
+                      </option>
+                    ))}
+                </select>
+              </Field>
+            </Action>
           )}
         </div>
-      ))}
+        <div>
+          <h3>
+            <Mail size={17} />
+            Outstanding invitations · {pending.length}
+          </h3>
+          {pending.map((i) => (
+            <div className="member" key={i.id}>
+              <span>{people[i.to]}</span>
+              {captain && unlocked && (
+                <Action label="Revoke" action="revoke" team={t.id} code={e.code} id={i.id} />
+              )}
+            </div>
+          ))}
+          {unlocked && captain && t.members.length < 5 && (
+            <Action label="Invite" action="invite" team={t.id} code={e.code}>
+              <Field name="email" id={'email' + t.id} label="Participant email" type="email" />
+            </Action>
+          )}
+        </div>
+      </div>
+      {unlocked && !captain && <Action label="Leave Team" action="leave" team={t.id} code={e.code} />}
       {unlocked &&
-        (captain ? (
-          <>
-            {t.members.length < 5 && (
-              <Action label="Invite" action="invite" team={t.id} code={e.code}>
-                <Field name="email" id={'email' + t.id} label="Participant email" type="email" />
-              </Action>
-            )}
-            {t.members.length > 1 && (
-              <Action label="Transfer Captaincy" action="transfer" team={t.id} code={e.code}>
-                <Field label="New captain" id={'new' + t.id}>
-                  <select id={'new' + t.id} name="member" required defaultValue="">
-                    <option value="" disabled>
-                      Select a member
-                    </option>
-                    {t.members
-                      .slice()
-                      .filter((id) => id !== me._id)
-                      .map((id) => (
-                        <option value={id} key={id}>
-                          {people[id]}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
-              </Action>
-            )}
-            {t.members.length < 3 ? (
-              <p>At least 3 accepted members are required to enter.</p>
-            ) : (
-              <Action
-                label={e.free ? 'Enter Team' : 'Join Waiting List'}
-                action="enter"
-                team={t.id}
-                code={e.code}
-              />
-            )}
-          </>
+        captain &&
+        (t.members.length < 3 ? (
+          <p>At least 3 accepted members are required to enter.</p>
         ) : (
-          <Action label="Leave Team" action="leave" team={t.id} code={e.code} />
+          <Action
+            label={e.free ? 'Enter Team' : 'Join Waiting List'}
+            action="enter"
+            team={t.id}
+            code={e.code}
+          />
         ))}
-    </div>
+    </article>
   )
 }
 function Participation({ e }) {
@@ -933,7 +995,7 @@ function Workspace() {
   const groups = path === '/invitations' ? ['Received', 'Sent'] : ['']
   return (
     <Page
-      title={sections[path]}
+      title={sections[path][0]}
       action={
         <a className="link" href="/events">
           Browse Events →
@@ -960,6 +1022,7 @@ function Workspace() {
             {list.map((x) => {
               if (path === '/teams') return <Team key={x.id} t={x} e={event(x)} />
               if (path === '/entries') return <Entry key={x.id} x={x} e={event(x)} />
+              const status = group ? x.status : x.read ? 'Read' : 'Unread'
               return (
                 <article className="claim" key={x.id}>
                   <div className="lineup">
@@ -967,7 +1030,9 @@ function Workspace() {
                       {x.code} · {x.name || event(x).title}
                       {x.entry ? ' · Entry #' + x.entry : ''}
                     </a>
-                    <strong>{group ? x.status : x.read ? 'Read' : 'Unread'}</strong>
+                    <strong className="decision" data-status={status}>
+                      {status}
+                    </strong>
                   </div>
                   <p>{time(x.at)}</p>
                   {group ? (
@@ -1409,8 +1474,7 @@ function Route() {
   if (path === '/sign-in' || path === '/register')
     return <Account mode={path === '/register' ? 'Register' : 'Sign In'} />
   if (path.startsWith('/events/')) return <Details />
-  if (sections[path] && me?.role === 'Participant' && path !== '/participant') return <Workspace />
-  const View = pages[path]
+  const View = pages[path] || (sections[path] && Workspace)
   if (!View)
     return (
       <Page title="Page not found">
@@ -1419,7 +1483,8 @@ function Route() {
         </a>
       </Page>
     )
-  if (!['/', '/events'].includes(path) && !nav[me?.role]?.[path])
+  const allowed = sections[path] ? me?.role === 'Participant' : nav[me?.role]?.[path]
+  if (!['/', '/events'].includes(path) && !allowed)
     return (
       <Page title="Access denied">
         <Notice error={me ? 'Your account cannot access this view.' : 'Sign in to access this view.'} />
