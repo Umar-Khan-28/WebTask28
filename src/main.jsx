@@ -296,10 +296,10 @@ function Cards({ list, compact = false, empty }) {
   )
 }
 
-function Landscape() {
+function Landscape({ home = false }) {
   return (
     <div className="landscape" aria-hidden="true">
-      <svg className="trails" viewBox="0 0 1983 793" fill="none">
+      {!home && <svg className="trails" viewBox="0 0 1983 793" fill="none">
         <path pathLength="100" d="M1301 560 A277 261 0 1 1 1489 553" />
         <path
           pathLength="100"
@@ -309,7 +309,7 @@ function Landscape() {
           pathLength="100"
           d="M831 795 C870 708 1003 702 1119 677 S1249 622 1136 624 S1124 594 1013 579 S957 568 972 553 S881 528 947 512"
         />
-      </svg>
+      </svg>}
       <div className="embers">
         {Array.from({ length: 22 }, (_, i) => (
           <i
@@ -354,7 +354,12 @@ function FestivalTitle({ home = false }) {
     <>
       <div className="eyebrow">{home && <h1>Home</h1>}Profile P02</div>
       <h2 className="festivalTitle">
-        {words.join(' ')} <em>{last}</em>
+        {home ? words.map((word, i) => (
+          <React.Fragment key={i}>
+            <span className="titleWord" style={{ '--word': Math.min(i, 6) }}>{word}</span>{' '}
+          </React.Fragment>
+        )) : words.join(' ') + ' '}
+        <em className={home ? 'titleWord' : undefined} style={home ? { '--word': Math.min(words.length, 6) } : undefined}>{last}</em>
       </h2>
     </>
   )
@@ -367,8 +372,8 @@ function Home() {
     .slice(0, 3)
   return (
     <>
-      <section className="hero" onPointerMove={point} onPointerLeave={point}>
-        <Landscape />
+      <section className="hero">
+        <Landscape home />
         <div className="wrap stage">
           <div className="intro">
             <FestivalTitle home />

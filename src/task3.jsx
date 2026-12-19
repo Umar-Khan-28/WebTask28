@@ -69,9 +69,9 @@ function Program({data}) {
   const filtered=published.filter(e=>!e.cancelled&&(!day|| (day==='unscheduled'?!e.session:e.session?.day===day))&&(!venue||e.session?.venue===venue))
   const scheduled=filtered.filter(e=>e.session).sort((a,b)=>(a.session.day+a.session.start+a.code).localeCompare(b.session.day+b.session.start+b.code))
   const unscheduled=filtered.filter(e=>!e.session)
-  const canceled=published.filter(e=>e.cancelled)
+  const canceled=day||venue?[]:published.filter(e=>e.cancelled)
   return <><div className="panel task-filters"><Select label="Festival day" value={day} onChange={e=>filter('day',e.target.value)} options={[[ '', 'All days'],...days.map(x=>[x,x]),['unscheduled','Unscheduled']]}/><Select label="Venue" value={venue} onChange={e=>filter('venue',e.target.value)} options={[[ '', 'All venues'],...data.task3.venues.map(v=>[v.code,v.name])]}/></div>
-    {!filtered.length&&<Empty>No events match these filters.</Empty>}
+    {!filtered.length&&!canceled.length&&<Empty>No events match these filters.</Empty>}
     {days.map(d=>{const list=scheduled.filter(e=>e.session.day===d);return list.length?<section className="panel task-list" key={d}><h2>{d}</h2>{list.map(e=><EventRow key={e.code} data={data} e={e}/>)}</section>:null})}
     {!!unscheduled.length&&<section className="panel task-list"><h2>Unscheduled events</h2>{unscheduled.map(e=><EventRow key={e.code} data={data} e={e}/>)}</section>}
     {!!canceled.length&&<section className="panel task-list"><h2>Canceled events</h2>{canceled.map(e=><EventRow key={e.code} data={data} e={e}/>)}</section>}</>
@@ -170,17 +170,18 @@ function Results({data,api,reload}){
 }
 function Finance({data,api,reload}){
   const [org,setOrg]=useState(''),[event,setEvent]=useState(''),[search,setSearch]=useState('')
-  const reports=data.task3.report.filter(r=>(!org||r.organizer===org)&&(!event||r.code===event))
+  const organizerReports=data.task3.report.filter(r=>!org||r.organizer===org)
+  const reports=organizerReports.filter(r=>!event||r.code===event)
   const invoices=reports.flatMap(r=>r.invoices).filter(i=>!search.trim()||String(i.entry)===search.trim()||i.payments.some(p=>p.reference.trim().toLowerCase()===search.trim().toLowerCase()))
   const sum=(key)=>reports.reduce((n,r)=>n+r[key],0)
   const counts=['Confirmed','Waiting','Withdrawn','Expired'].map(s=>[s,reports.reduce((n,r)=>n+(r.statusCounts[s]||0),0)])
-  return <><div className="panel task-filters"><Select label="Organizer" value={org} onChange={e=>setOrg(e.target.value)} options={[[ '', 'All organizers'],...data.users.filter(x=>x.role==='Organizer').map(x=>[x._id,x.name])]}/><Select label="Event" value={event} onChange={e=>setEvent(e.target.value)} options={[[ '', 'All events'],...data.events.filter(e=>!org||reports.some(r=>r.code===e.code)||data.task3.report.some(r=>r.code===e.code&&r.organizer===org)).map(e=>[e.code,e.code+' · '+e.title])]}/><Field label="Find entry ID or payment reference"><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Entry ID or reference"/></Field></div>
+  return <><div className="panel task-filters"><Select label="Organizer" value={org} onChange={e=>{setOrg(e.target.value);setEvent('')}} options={[[ '', 'All organizers'],...data.users.filter(x=>x.role==='Organizer').map(x=>[x._id,x.name])]}/><Select label="Event" value={event} onChange={e=>setEvent(e.target.value)} options={[[ '', 'All events'],...data.events.filter(e=>organizerReports.some(r=>r.code===e.code)).map(e=>[e.code,e.code+' · '+e.title])]}/><Field label="Find entry ID or payment reference"><input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Entry ID or reference"/></Field></div>
   <section className="panel task-list"><h2>Report totals</h2><Metrics items={[...counts,['Verified receipts',money(sum('receipts'))],['Refunds paid',money(sum('refundsPaid'))],['Refunds outstanding',money(sum('refundsOutstanding'))],['Net cash retained',money(sum('netCash'))]]}/></section>
   {invoices.length?invoices.map(i=><Invoice data={data} api={api} reload={reload} i={i} key={i.entry} admin/>):<Empty>No matching invoices.</Empty>}</>
 }
 function Appeals({data,api,reload}){
   return <>{data.task3.appeals.length?data.task3.appeals.map(a=>{const v=data.task3.rankings.find(r=>r.code===a.code)?.versions.at(-1),row=v?.rows.find(x=>x.entry===a.entry);return <article className="panel task-list" key={a.id}><div className="row"><h2>Appeal #{a.id} · {a.code}</h2><strong>{a.status}</strong></div><p>Entry #{a.entry} · {row?.name} · {a.criterion}</p><p>Submitted {tm(a.at)} · publication v{a.version}</p><p className="task-grounds">{a.grounds}</p><p>Current ranking: v{v?.version} · current average {row?.averages?.[a.criterion]}</p>
-      {a.status==='Pending'?<div className="task-two"><Command api={api} reload={reload} label="Accept appeal" make={x=>({action:'acceptAppeal',code:a.code,appeal:a.id,version:v.version,reason:x.reason,score:Number(x.score)})}><Field label="Certified score (0–100)" name="score" type="number" min="0" max="100"/><Field label="Ruling reason"><textarea name="reason" required rows="2"/></Field></Command><Command api={api} reload={reload} label="Reject appeal" make={x=>({action:'rejectAppeal',code:a.code,appeal:a.id,version:v.version,reason:x.reason})}><Field label="Ruling reason"><textarea name="reason" required rows="2"/></Field></Command></div>:<p>{a.reason} · {tm(a.ruledAt)}{a.certifiedScore!==undefined?' · Certified score '+a.certifiedScore:''}</p>}</article>}):<Empty>No appeals.</Empty>}</>
+      {a.status==='Pending'?<div className="task-two" key={v.version}><Command api={api} reload={reload} label="Accept appeal" make={x=>({action:'acceptAppeal',code:a.code,appeal:a.id,version:v.version,reason:x.reason,score:Number(x.score)})}><Field label="Certified score (0–100)" name="score" type="number" min="0" max="100"/><Field label="Ruling reason"><textarea name="reason" required rows="2"/></Field></Command><Command api={api} reload={reload} label="Reject appeal" make={x=>({action:'rejectAppeal',code:a.code,appeal:a.id,version:v.version,reason:x.reason})}><Field label="Ruling reason"><textarea name="reason" required rows="2"/></Field></Command></div>:<p>{a.reason} · {tm(a.ruledAt)}{a.certifiedScore!==undefined?' · Certified score '+a.certifiedScore:''}</p>}</article>}):<Empty>No appeals.</Empty>}</>
 }
 function Audit({data}){
   const [code,setCode]=useState(''),[action,setAction]=useState('')

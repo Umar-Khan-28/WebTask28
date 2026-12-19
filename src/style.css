@@ -447,7 +447,7 @@ nav .unread {
 .hero {
   isolation: isolate;
   position: relative;
-  background: var(--bg);
+  background: #050506;
   overflow: hidden;
 }
 .landscape,
@@ -589,13 +589,13 @@ nav .unread {
   animation: appear 0.5s cubic-bezier(0.22, 0.8, 0.2, 1) backwards;
 }
 .intro .festivalTitle {
-  animation-delay: 0.06s;
+  animation: none;
 }
 .intro .info {
-  animation-delay: 0.12s;
+  animation-delay: 0.32s;
 }
 .intro .browse {
-  animation-delay: 0.18s;
+  animation-delay: 0.42s;
 }
 .eyebrow {
   color: #ff8547;
@@ -626,6 +626,12 @@ nav .unread {
   transform: skewX(-30deg);
   background: repeating-linear-gradient(90deg, var(--accent) 0 4px, transparent 4px 7px);
 }
+.hero .eyebrow:before {
+  width: 32px;
+  height: 2px;
+  transform: none;
+  background: var(--accent);
+}
 .festivalTitle {
   font:
     720 clamp(66px, 5.95vw, 92px) / 0.99 Inter,
@@ -642,6 +648,29 @@ nav .unread {
   background-clip: text;
   -webkit-text-fill-color: transparent;
   animation: glint 9s ease-in-out infinite;
+}
+.hero .festivalTitle em {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+.hero .titleWord {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  animation: titleReveal 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(0.08s + var(--word) * 0.10s);
+}
+@keyframes titleReveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.24em);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
 }
 @keyframes glint {
   0%,
@@ -675,6 +704,9 @@ nav .unread {
   box-shadow:
     inset 0 1px #ffd4aa70,
     0 8px 32px #ff601a2b;
+}
+.hero .browse {
+  box-shadow: none;
 }
 .judge {
   margin: 16px 0 0;
@@ -1508,7 +1540,7 @@ dd {
   }
   .hero .landscape {
     width: 100%;
-    --y: 46%;
+    --y: 50%;
   }
   .stage {
     min-height: 438px;
@@ -1779,6 +1811,13 @@ dd {
     height: 9px;
     transform: skewX(-30deg);
     background: repeating-linear-gradient(90deg, var(--accent) 0 3px, transparent 3px 6px);
+  }
+  .hero .eyebrow:before {
+    width: 20px;
+    height: 1px;
+  }
+  .hero .eyebrow:after {
+    content: none;
   }
   .festivalTitle {
     max-width: none;

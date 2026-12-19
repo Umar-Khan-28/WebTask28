@@ -357,7 +357,7 @@ function appeals(f, u, b) {
     const reason = text(b.reason, 'Ruling reason')
     const before = clone(a)
     Object.assign(a, { status: desired, reason, ruledAt: f.clock, ruledBy: uid(u), reviewedVersion: v.version })
-    const recipients = new Set([a.appellant])
+    const recipients = new Map([[a.appellant, entryOf(f, a.entry)]])
     if (desired === 'Accepted') {
       const score = int(b.score, 'Certified score', 0, 100)
       const source = by(v.rows, 'entry', a.entry, 'Ranked team')
@@ -368,10 +368,15 @@ function appeals(f, u, b) {
       r.versions.push(next); a.publishedVersion = next.version
       for (const x of next.rows) {
         const prev = v.rows.find(y => y.entry === x.entry)
-        if (x.rank !== prev.rank || x.score !== prev.score) for (const m of entryOf(f, x.entry).members) recipients.add(m)
+        if (x.rank === prev.rank && x.score === prev.score) continue
+        const entry = entryOf(f, x.entry)
+        for (const member of entry.members) recipients.set(member, entry)
       }
     }
-    notice(f, [...recipients], b.code, 'Appeal ' + desired.toLowerCase() + ' · ' + reason)
+    for (const [member, entry] of recipients) {
+      const detail = entry.id === a.entry ? reason : 'Ranking updated'
+      notice(f, [member], b.code, 'Appeal ' + desired.toLowerCase() + ' · ' + detail, entry)
+    }
     audit(f, u, 'Appeal ' + desired.toLowerCase(), b.code, { appeal: before, ranking: v }, { appeal: a, ranking: current(f, b.code) })
   }
 }

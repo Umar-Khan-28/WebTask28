@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {ensureTask3, taskAction, conflicts, taskView} from '../task3.js'
 import {settleClaims} from '../participation.js'
-import {changeEvent} from '../rules.js'
+import {changeEvent,date} from '../rules.js'
 const admin={_id:'admin',name:'Admin',role:'Admin'}
 const organizer={_id:'org',name:'Owner',role:'Organizer'}
 const participants=['a','b','c'].map(id=>({_id:id,name:id,role:'Participant'}))
@@ -10,6 +10,13 @@ const workshop=(code,fee=1010)=>({code,title:code,owner:'org',published:true,for
 const entry=(id,code,confirmed,captain,status='Confirmed')=>({id,code,confirmed,captain,members:[captain],status})
 const fixture=()=>({first:'2027-01-22',clock:'2027-01-15T22:00',events:[workshop('A'),workshop('B',10),workshop('C',0)],entries:[],notices:[]})
 const perform=(f,u,action,body)=>taskAction(f,u,{action,...body},[],()=>{})
+test('Date validation rejects malformed values before coercion and preserves valid minute precision',()=>{
+ const invalid=[undefined,null,0,[],{}, {toString:null}, '2027-02-29', '2027-02-29T10:00', '2027-01-01T24:00', '2027-01-01T10:00:00']
+ for(const value of invalid)for(const dateOnly of [true,false])
+  assert.throws(()=>date(value,'festival time',dateOnly),e=>e.expected===true&&e.status===400&&e.message==='Enter a valid festival time.')
+ assert.equal(date('2028-02-29','festival date',true),'2028-02-29')
+ assert.equal(date('2027-01-22T10:00','festival time'),'2027-01-22T10:00')
+})
 test('Legacy invoices use original confirmation, exact midpoint and half-up rounding, including withdrawn history',()=>{
  const f=fixture()
  f.entries=[entry(1,'A','2027-01-13T10:00','a'),entry(2,'A','2027-01-15T22:00','b'),entry(3,'B','2027-01-13T11:00','a','Withdrawn'),entry(4,'C','2027-01-13T11:00','c')]
@@ -62,6 +69,16 @@ test('Ranking uses unrounded execution tie-break, submitted order, and excludes 
  assert.deepEqual(rows.map(r=>r.score),['80.00','80.00','80.00'])
  assert.deepEqual(rows.map(r=>r.rank),[1,2,3])
  const captain={_id:f.entries[0].captain,role:'Participant',name:'Captain'}
+ perform(f,captain,'appeal',{code:'COMP',entry:1,criterion:'Design',grounds:'Review'})
+ perform(f,admin,'acceptAppeal',{code:'COMP',appeal:1,version:1,reason:'Private ruling',score:100})
+ const notices=f.notices.filter(n=>n.action.startsWith('Appeal accepted'))
+ assert.equal(notices.length,12)
+ for(const x of f.entries.slice(0,3))for(const m of x.members){
+  const note=notices.find(n=>n.to===m)
+  assert.equal(note.entry,x.id)
+  assert.equal(note.name,x.name)
+  assert.equal(note.action.includes('Private ruling'),x.id===1)
+ }
  f.clock=f.task3.rankings[0].closes
  assert.throws(()=>perform(f,captain,'appeal',{code:'COMP',entry:1,criterion:'Design',grounds:'Late'}),/window is closed/)
 })

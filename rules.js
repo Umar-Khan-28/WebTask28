@@ -11,14 +11,14 @@ export function text(value, label) {
 // Lexical order is chronological, independent of server and browser time zones.
 export function date(value, label, dateOnly = false) {
   const pattern = dateOnly ? /^\d{4}-\d\d-\d\d$/ : /^\d{4}-\d\d-\d\dT\d\d:\d\d$/
+  const message = 'Enter a valid ' + label + '.'
+  check(typeof value === 'string' && pattern.test(value), message)
   const d = new Date(value + (dateOnly ? 'T00:00' : '') + 'Z')
   check(
-    typeof value === 'string' &&
-      pattern.test(value) &&
-      !isNaN(d) &&
+    !isNaN(d) &&
       d.toISOString().startsWith(value) &&
       d.getUTCFullYear() > 0,
-    'Enter a valid ' + label + '.',
+    message,
   )
   return value
 }
