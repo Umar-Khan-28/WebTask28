@@ -23,6 +23,19 @@ Built with MongoDB, Express, React and Node.js.
 - Organizer-only inspection of owned event claims, rosters and blocking members.
 - Withdrawal, closing-time expiry and persistent participant notifications.
 
+## Test Login Credentials
+
+Use the following test accounts on the [live website](https://techfest-p02.vercel.app/sign-in).
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | `admin@techfest.example` | `bLu2T_aj5VJzj9-m` |
+| Organizer 1 | `organizer1@techfest.example` | `Do0BOl02R4Lc74gv` |
+| Organizer 2 | `organizer2@techfest.example` | `LMkYpmVZSLBj4O02` |
+| Participant | `umar@tech.example` | `123` |
+
+These test accounts are provided for instructor evaluation.
+
 ## Run locally
 
 Install Node.js 22.14+ (or 24) and npm. Use a local MongoDB instance or put your own connection string with a database name in a private `.env` file as `MONGODB_URI`. The local default is `mongodb://127.0.0.1:27017/festival_p02`.
@@ -44,4 +57,4 @@ For an empty first-time setup, use a new database and run `npm run seed -- --bla
 
 The existing Vercel project uses the `main` branch, Vite, `npm run build` and the `dist` output directory. The Express API entry is `api/index.js`.
 
-Keep the existing production database and server-side `MONGODB_URI`. Do not reseed production or advance its festival clock for testing. Keep passwords and database credentials out of GitHub.
+Keep the existing production database and server-side `MONGODB_URI`. Do not reseed production or advance its festival clock for testing. Keep database credentials and all non-test passwords out of GitHub.
