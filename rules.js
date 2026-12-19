@@ -24,6 +24,7 @@ export function date(value, label, dateOnly = false) {
 }
 
 export function state(e, clock) {
+  if (e.cancelled) return 'Canceled'
   if (!e.published) return 'Draft'
   if (clock < e.opening) return 'Upcoming'
   return clock < e.closing ? 'Open' : 'Closed'
@@ -50,7 +51,7 @@ function validateWindow(f, candidate) {
   if (!candidate.published || candidate.format !== 'Competition') return
   const points = []
   for (const e of f.events) {
-    if (e.owner === candidate.owner && e.published && e.format === 'Competition') {
+    if (e.owner === candidate.owner && e.published && !e.cancelled && e.format === 'Competition') {
       points.push([e.opening, 1], [e.closing, -1])
     }
   }
@@ -77,6 +78,7 @@ export function changeEvent(f, owner, code, action, input) {
   } else {
     check(e, 'Event not found.', 404)
     check(e.owner === owner, 'Only the owner may change this event.', 403)
+    check(!e.cancelled, 'Canceled events cannot be reopened or edited.', 409)
   }
   if (action === 'publish' || action === 'unpublish') {
     check(f.clock < e.opening, 'Publication can only change before opening.')

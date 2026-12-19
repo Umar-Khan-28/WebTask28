@@ -39,6 +39,7 @@ import {
   University,
 } from 'lucide-react'
 import './style.css'
+import {TaskPage,TaskLinks,EventProgramInfo,taskRoutes,taskRoute} from './task3.jsx'
 
 // Keep open tabs consistent after a sign-in or sign-out.
 const sessions = typeof BroadcastChannel === 'function' ? new BroadcastChannel('techfest-session') : null
@@ -51,9 +52,9 @@ const nav = {
   Participant: { '/participant': 'Participant Dashboard', '/profile': 'My Profile' },
   Organizer: { '/organizer': 'Organizer Dashboard', '/manage-events': 'Manage Events' },
   Admin: { '/admin': 'Admin Dashboard', '/users': 'Users' },
-  Judge: {},
+  Judge: { '/judging': 'Judging' },
 }
-const states = ['Open', 'Closed', 'Upcoming', 'Draft']
+const states = ['Open', 'Closed', 'Upcoming', 'Draft', 'Canceled']
 const formats = ['Workshop', 'Competition']
 const roles = Object.keys(nav)
 const money = (n) => 'PKR ' + n.toLocaleString('en-US')
@@ -108,10 +109,27 @@ function Clock() {
   )
 }
 
+function Footer() {
+  const { title, first } = useFestival()
+  const year = first?.slice(0, 4)
+  const festival = title || 'University Technology Festival'
+  return (
+    <footer className="siteFooter">
+      <div className="wrap footerInner">
+        <a className="footerBrand" href="/" aria-label="Festival home">
+          <img src="/mark.svg" width="25" height="24" alt="" />
+          <span>{festival}{year && !festival.includes(year) ? ' ' + year : ''}</span>
+        </a>
+        <span className="footerProfile">Profile P02 · Pakistan Time (PKT, UTC+05:00)</span>
+      </div>
+    </footer>
+  )
+}
+
 function Header() {
   const { me, notices } = useFestival()
   const [open, toggle] = useState(false)
-  const links = { '/': 'Home', '/events': 'Events', ...nav[me?.role] }
+  const links = { '/': 'Home', '/events': 'Events', '/program': 'Program', '/results': 'Results', ...nav[me?.role] }
   const unread = notices?.filter((n) => !n.read).length
   async function logout() {
     try {
@@ -344,7 +362,7 @@ function FestivalTitle({ home = false }) {
 function Home() {
   const { published, clock, me } = useFestival()
   const deadlines = published
-    .filter((e) => e.closing > clock)
+    .filter((e) => e.closing > clock && !e.cancelled)
     .sort(byClosing)
     .slice(0, 3)
   return (
@@ -466,7 +484,7 @@ function Catalog() {
         </select>
         <select aria-label="State" value={state} onChange={(e) => change('state', e.target.value)}>
           <option value="">All states</option>
-          {states.slice(0, 3).map((v) => (
+          {states.filter(v=>v!=='Draft').map((v) => (
             <option key={v}>{v}</option>
           ))}
         </select>
@@ -498,7 +516,8 @@ function Catalog() {
 }
 
 function Details() {
-  const { events, me } = useFestival()
+  const data = useFestival()
+  const { events, me } = data
   const e = events.find((item) => detail(item) === path)
   const back = e && !e.published ? (me?.role === 'Admin' ? '/admin' : '/manage-events') : '/events'
   return (
@@ -562,6 +581,7 @@ function Details() {
           </div>
         </article>
       )}
+      {e && <EventProgramInfo data={data} e={e} />}
       {e && <Participation e={e} />}
     </Page>
   )
@@ -849,9 +869,11 @@ function Entry({ x, e, owner = false, position }) {
         )}
       </div>
       {x.reason && <p>Withdrawal reason · {x.reason}</p>}
+      {!owner && x.confirmed && <a className="link" href="/statements">View statement →</a>}
       {!!x.blocked?.length && (
         <p className="blocked">At limit (4/4) · {x.blocked.map((id) => people[id]).join(', ')}</p>
       )}
+      {!!x.clashes?.length && <p className="blocked">Schedule conflict · {x.clashes.map(c=>c.code+' ('+c.members.map(id=>people[id]).join(', ')+')').join('; ')}</p>}
       {live && e.state === 'Open' && (owner || me._id === x.captain) && (
         <Action label="Withdraw" action="withdraw" code={x.code} id={x.id}>
           {owner && <Field name="reason" id={'reason' + x.id} label="Withdrawal reason" />}
@@ -944,7 +966,7 @@ function Team({ t, e }) {
 }
 function Participation({ e }) {
   const { me, teams, entries, used } = useFestival()
-  if (e.free === undefined) return null
+  if (!me || !['Participant','Organizer'].includes(me.role) || (me.role==='Organizer'&&!e.own) || e.free === undefined) return null
   const owner = me.role === 'Organizer'
   const t = teams?.find((t) => t.code === e.code)
   const active = entries?.find((x) => x.code === e.code && ['Waiting', 'Confirmed'].includes(x.status))
@@ -952,7 +974,7 @@ function Participation({ e }) {
     <section className="panel ledger">
       <div className="lineup">
         <h2>{owner ? 'Event entries' : 'Registration'}</h2>
-        <strong>{owner ? e.capacity - e.free + ' occupied' : 4 - used + ' of 4 remaining'}</strong>
+        <strong>{owner ? e.occupied + ' occupied' : 4 - used + ' of 4 remaining'}</strong>
       </div>
       <SpaceInfo e={e} />
       {owner ? (
@@ -1086,6 +1108,7 @@ function Participant() {
   return (
     <Page title="Participant Dashboard">
       <Hub />
+      <TaskLinks role="Participant"/>
       <div className="panel row personal">
         <Avatar person={me} />
         <div>
@@ -1116,6 +1139,7 @@ const tileIcons = {
   Organizer: CalendarRange,
   Admin: Settings2,
   Judge: Gavel,
+  Canceled: CircleAlert,
 }
 function Totals({ labels, list, field }) {
   return (
@@ -1141,6 +1165,7 @@ function Organizer() {
   const owned = events.filter((e) => e.own)
   return (
     <Page title="Organizer Dashboard">
+      <TaskLinks role="Organizer"/>
       <Totals labels={states} list={owned} field="state" />
       <div className="row sectionTitle">
         <h2>My events</h2>
@@ -1196,7 +1221,7 @@ function Records({ list, manage = false, edit }) {
               {me.role === 'Admin' ? <span>{e.organizer}</span> : <span>Closing Time</span>}
               {time(e.closing)}
             </div>
-            {manage ? (
+            {manage && !e.cancelled ? (
               <div className="buttons">
                 <button className="outline" onClick={() => edit(e)}>
                   <Pencil size={15} />
@@ -1354,6 +1379,7 @@ function Admin() {
   const drafts = events.filter((e) => !e.published)
   return (
     <Page title="Admin Dashboard">
+      <TaskLinks role="Admin"/>
       <div className="two">
         <Form
           save="Save"
@@ -1470,7 +1496,14 @@ const pages = {
   '/manage-events': Manage,
 }
 function Route() {
-  const { me } = useFestival()
+  const data = useFestival()
+  const { me } = data
+  const section=taskRoute(path)
+  if(section){
+    const role=taskRoutes[section]
+    if(role==='Public'||me?.role===role)return <TaskPage section={section} path={path} data={data} api={api} reload={data.reload}/>
+    return <Page title="Access denied"><Notice error={me?'Your account cannot access this view.':'Sign in to access this view.'}/>{!me&&<a className="link" href="/sign-in">Sign In</a>}</Page>
+  }
   if (path === '/sign-in' || path === '/register')
     return <Account mode={path === '/register' ? 'Register' : 'Sign In'} />
   if (path.startsWith('/events/')) return <Details />
@@ -1523,6 +1556,7 @@ function App() {
       <main>
         <Route />
       </main>
+      <Footer />
     </Context.Provider>
   )
 }

@@ -1,0 +1,47 @@
+/* Task 3: same dark palette and compact responsive surfaces as the existing P02 UI. */
+.task3{display:flex;flex-direction:column;gap:18px}
+.task3>.heading{margin-bottom:4px}
+.task-list{display:flex;flex-direction:column;gap:16px;padding:24px}
+.task-list h2{font-size:23px}.task-list h3{font-size:17px}
+.task-list p,.task-command small,.task-event p,.task-event-info p{color:var(--soft);line-height:1.55;font-size:.91rem}
+.task-list>.row{align-items:center}
+.task-links{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 24px}
+.task-links a{white-space:normal}
+.task-event{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 0;border-top:1px solid var(--line)}
+.task-event:first-child{padding-top:0;border-top:0}
+.task-event>div:first-child{display:grid;gap:8px}
+.task-event-space{white-space:nowrap;text-align:right}
+.task-event-space small{display:block;color:var(--soft);margin-top:4px}
+.task-session{display:flex;flex-wrap:wrap;gap:12px;color:var(--soft);font-size:.87rem;margin:8px 0}
+.task-session span{display:flex;align-items:center;gap:6px}
+.task-session svg{color:var(--accent)}
+.task-state{align-self:flex-start;font-size:.8rem;line-height:1.3;font-weight:600;padding:7px 10px;border-radius:7px;background:#202126;color:#b9bac4;white-space:normal}
+.task-state.settled{background:#123127;color:#75d7ab}.task-state.canceled,.badge.Canceled{background:#4b2624;color:#ffac9e;border-color:#79342d}
+.task-event-info{display:grid;gap:10px;margin-top:20px;padding:20px}
+.task-command{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;background:#ffffff02;padding:16px;min-width:0}
+.task-command .buttons{margin:0}
+.task-field{display:flex;flex-direction:column;gap:7px;font-size:.87rem;font-weight:600;width:100%;min-width:0}
+.task-field>input,.task-field>select,.task-field>textarea{font-weight:400;width:100%;padding:11px 13px;color:var(--white);background:var(--field);border:1px solid var(--line);border-radius:8px;min-height:43px}
+.task-field>input:focus,.task-field>select:focus,.task-field>textarea:focus{outline:2px solid #dc8e57;outline-offset:1px}
+.task-field>input:disabled,.task-field>select:disabled{opacity:.62}
+.task-field textarea{resize:vertical}
+.task-confirm{display:flex;align-items:center;gap:8px;font-size:.85rem}
+.task-confirm input{width:16px;height:16px;min-height:0;accent-color:var(--accent)}
+.task-filters,.task-two,.task-three{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));align-items:start}
+.task-filters{padding:20px}
+.task-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px}
+.task-metrics>div{padding:13px 15px;background:var(--field);border:1px solid var(--line);border-radius:9px;display:grid;gap:8px}
+.task-metrics span{color:var(--soft);font-size:.8rem}.task-metrics strong{font-size:1.1rem;font-variant-numeric:tabular-nums}
+.task-history{display:grid;gap:9px}
+.task-history-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--line);padding:10px 0}
+.task-table-wrap{overflow:auto}.task-table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+.task-table th,.task-table td{padding:13px 10px;border-bottom:1px solid var(--line)}
+.task-table th{color:var(--soft);font-size:.85rem}.task-table tr:last-child td{border-bottom:0}
+.task-grounds{padding:14px;background:var(--field);border-radius:9px}
+.task-list details>summary{cursor:pointer;color:var(--accent);font-weight:600;margin-bottom:10px}
+.task-list pre{white-space:pre-wrap;overflow-wrap:anywhere;overflow:auto;max-height:420px;background:var(--field);padding:12px;border-radius:8px;font-size:.76rem;color:var(--soft)}
+.task-command:has(.task-field[hidden]){display:none}
+@media(max-width:700px){
+.task-list{padding:16px}.task-event{align-items:stretch;flex-direction:column;gap:12px}.task-event-space{text-align:left}.task-history-row{align-items:flex-start;flex-direction:column}.task3>.heading{align-items:flex-start}.task-command{padding:12px}.task-links a{flex:1 1 130px}.task-table th,.task-table td{padding:10px 8px}
+}
+@media(prefers-reduced-motion:no-preference){.task3>.panel,.task3>.task-list{animation:task-reveal .32s ease both}@keyframes task-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}}

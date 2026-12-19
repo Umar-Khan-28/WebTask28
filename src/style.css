@@ -109,16 +109,53 @@ main,
 .identity {
   overflow-wrap: anywhere;
 }
+#root {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+#root > main {
+  flex: 1 0 auto;
+}
 main:not(:has(.hero)) {
   display: flow-root;
   background:
     radial-gradient(ellipse 62% 390px at 16% 0, #41201366, transparent),
     radial-gradient(ellipse 55% 410px at 87% 20%, #18213930, transparent);
-  min-height: calc(100svh - 76px);
+  min-height: 0;
 }
 .wrap {
   width: min(86.5%, 1224px);
   margin-inline: auto;
+}
+.siteFooter {
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--soft);
+  font-size: 13px;
+}
+.footerInner {
+  min-height: 76px;
+  padding-block: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+}
+.footerBrand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--white);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.footerBrand img { flex: none; }
+.footerBrand:hover { color: var(--accent); }
+.footerProfile { text-align: right; }
+@media (max-width: 640px) {
+  .footerInner { flex-direction: column; align-items: flex-start; gap: 12px; padding-block: 22px; }
+  .footerProfile { text-align: left; font-size: 12px; }
 }
 .sr {
   position: absolute;

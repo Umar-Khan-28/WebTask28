@@ -1,10 +1,12 @@
 import { check, text, state } from './rules.js'
+import { ensureTask3, conflicts, onConfirmation, onWithdrawal } from './task3.js'
 const active = (x) => ['Confirmed', 'Waiting'].includes(x.status)
 const pending = (i) => i.status === 'Pending'
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 const rank = (x) => 'ACB'.indexOf(x.division)
 const order = (a, b) => rank(a) - rank(b) || a.id - b.id
 function ledger(f) {
+  ensureTask3(f)
   const entries = (f.entries ??= [])
   const teams = (f.teams ??= [])
   const invites = (f.invites ??= [])
@@ -38,6 +40,7 @@ function ledger(f) {
     x.status = 'Confirmed'
     x.confirmed = f.clock
     change(x, 1)
+    onConfirmation(f, x)
   }
   function settle() {
     for (const e of f.events
@@ -46,7 +49,7 @@ function ledger(f) {
       let free = vacant(e)
       if (free)
         for (const x of queue(e)) {
-          if (blockers(x).length) continue
+          if (blockers(x).length || conflicts(f, x.code, x.members).length) continue
           confirm(x)
           notify(x.members, x, 'Promoted to confirmed')
           if (!--free) break
@@ -70,6 +73,7 @@ function ledger(f) {
     settle,
   }
 }
+export function settleClaims(f) { ledger(f).settle() }
 export function advance(f, clock) {
   const { entries, invites, notify } = ledger(f)
   for (const e of f.events
@@ -117,6 +121,7 @@ export function act(f, user, b, recipient) {
     if (x.status === 'Confirmed') change(x, -1)
     x.status = 'Withdrawn'
     x.reason = reason
+    onWithdrawal(f, x, org, user)
     notify(x.members, x, 'Withdrawn' + (reason ? ' · ' + reason : ''))
     settle()
     return
@@ -156,6 +161,7 @@ export function act(f, user, b, recipient) {
     }
     if (vacant(e)) {
       check(!blockers(x).length, 'A member has reached the four-entry limit.')
+      check(!conflicts(f, x.code, x.members).length, 'A roster member has an overlapping confirmed session.')
       confirm(x)
     }
     entries.push(x)
@@ -244,6 +250,7 @@ export function view(f, me, events) {
       e.claims = [...waiting, ...claims(e).filter((x) => x.status !== 'Waiting')].map((x) => ({
         ...include(x),
         blocked: x.status === 'Waiting' ? blockers(x) : [],
+        clashes: x.status === 'Waiting' ? conflicts(f, x.code, x.members) : [],
       }))
     } else
       e.mine =

@@ -1,4 +1,5 @@
-import { act, advance, view } from '../participation.js'
+import { act, advance, view, settleClaims } from '../participation.js'
+import { ensureTask3, taskAction, taskView, validateAllocatedEvent } from '../task3.js'
 import { ObjectId } from 'mongodb'
 import express from 'express'
 import { randomBytes, createHash } from 'node:crypto'
@@ -95,6 +96,7 @@ api.patch('/profile', role('Participant'), async (req, res) => {
 async function loadFestival() {
   const f = await festivals.findOne({ _id: 'P02' })
   check(f, 'Festival not initialized. Run npm run seed first.', 503)
+  ensureTask3(f)
   return f
 }
 
@@ -121,7 +123,10 @@ api.post('/clock', role('Admin'), (req, res) =>
 )
 
 const eventAction = (action) => (req, res) =>
-  update((f) => changeEvent(f, String(req.user._id), req.params.code, action, req.body), res)
+  update((f) => {
+    changeEvent(f, String(req.user._id), req.params.code, action, req.body)
+    validateAllocatedEvent(f, f.events.find(e=>e.code===(req.params.code || req.body.code)))
+  }, res)
 api.post('/events', role('Organizer'), eventAction('create'))
 api.patch('/events/:code', role('Organizer'), eventAction('edit'))
 for (const action of ['publish', 'unpublish']) {
@@ -138,6 +143,12 @@ api.post('/participate', async (req, res) => {
         )
       : null
   return update((f) => act(f, req.user, req.body, recipient), res)
+})
+
+api.post('/task3', async (req,res) => {
+  check(req.user, 'Sign in first.', 401)
+  const judges = req.body.action === 'allocate' ? await users.find({role:'Judge'}, {projection:{name:1,email:1}}).toArray() : []
+  return update(f => taskAction(f, req.user, req.body, judges, settleClaims), res)
 })
 
 api.get('/data', async (req, res) => {
@@ -158,8 +169,12 @@ api.get('/data', async (req, res) => {
       own: owner === String(me?._id),
       state: state(e, f.clock),
     }))
-  const { data, ids } = view(f, me, events)
-  if (ids) {
+  const participation = view(f, me, events)
+  const data = participation.data || {}
+  const judges = me?.role === 'Organizer' ? await users.find({role:'Judge'}, {projection:{name:1,email:1}}).toArray() : []
+  const task = taskView(f, me, events, judges)
+  const ids = [...new Set([...(participation.ids || []), ...task.ids])]
+  if (participation.ids || task.ids.length) {
     const members = await users
       .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }, { projection: { name: 1, email: 1 } })
       .toArray()
@@ -167,6 +182,7 @@ api.get('/data', async (req, res) => {
   }
   res.json({
     ...data,
+    task3: task.data,
     me,
     users: admin ? people : undefined,
     events,
