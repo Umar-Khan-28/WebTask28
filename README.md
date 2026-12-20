@@ -2,7 +2,26 @@
 
 CSC336 Web Technologies | Tasks 1–3 (final submission)
 
-**Live website:** https://techfest-p02.vercel.app
+**Muhammad Umar Ali Khan** · FA24-BSE-015
+
+**Live website:** https://techfest-p02.vercel.app  
+**API base URL:** https://techfest-p02.vercel.app/api/
+
+## Assessment accounts
+
+[Sign in to TechFest](https://techfest-p02.vercel.app/sign-in) with any account below. Sign out before switching roles, or use separate browser profiles.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Administrator | `admin@techfest.example` | `bLu2T_aj5VJzj9-m` |
+| Organizer 1 | `organizer1@techfest.example` | `Do0BOl02R4Lc74gv` |
+| Organizer 2 | `organizer2@techfest.example` | `LMkYpmVZSLBj4O02` |
+| Dedicated participant | `participant.p02@techfest.example` | `Hn3KOAHWii0LkaghIvWLx7ch` |
+| Judge 1 | `judge1@techfest.example` | `ydTYRyV_BLer6VvUDYPpXcVo` |
+| Judge 2 | `judge2@techfest.example` | `T8X_QZQm9SVSlJWf5uUyAnUM` |
+| Judge 3 | `judge3@techfest.example` | `0heTUOIFWxW0I29v7I5C4zJF` |
+
+These shared accounts access the same festival. Use sample data only. Changes to the festival clock and event cancellations are permanent.
 
 Built with MongoDB, Express, React and Node.js.
 
@@ -44,7 +63,7 @@ For an empty first-time setup, use a new database and run `npm run seed -- --bla
 
 The existing Vercel project uses the `main` branch, Vite, `npm run build` and the `dist` output directory. The Express API entry is `api/index.js`.
 
-Keep the existing production database and server-side `MONGODB_URI`. Do not reseed production or advance its festival clock for testing. Keep passwords and database credentials out of GitHub.
+Keep the existing production database and server-side `MONGODB_URI`. Do not reseed production or advance its festival clock for testing. Keep personal passwords, database credentials and environment files out of GitHub.
 
 ## Task 3 — Program, finance and results
 
@@ -55,7 +74,6 @@ Task 3 extends the existing P02 implementation without replacing its theme or Ta
 - Participants browse the public program, see their own schedule and statements, and (as recorded captain) submit a criterion appeal. Judges see only their assigned assessment work.
 - Existing confirmed entries receive invoices using their recorded confirmation time. Scheduling, promotion, payment, refund, attendance, evaluation and ranking changes are atomic festival updates. Existing production data must not be reseeded.
 - P02 rules: 15% early-confirmation discount strictly before the registration midpoint; 80% voluntary refund or full organizer/cancellation refund; three judges; captain plus at least 75% of the submitted roster present. Rank by unrounded Design 45%, Execution 20%, Impact 35%, then higher Execution average, then original entry order. Appeals close exactly 18 festival hours after first publication.
-- Dedicated assessment access includes the administrator, both organizers, a participant and three judges. Supply credentials privately to the instructor, never in the public repository.
 
 Run the built-in calculation and concurrency-rule unit checks with `npm test`. Test the full flow against a separate MongoDB database, not the live evaluation database.
 
@@ -105,5 +123,3 @@ Send the following action and fields in the JSON body to POST /api/task3. A fres
 | rejectAppeal | Admin | code, appeal (ID), version (current ranking), reason |
 
 GET /api/data includes the public event session, remaining places, venue catalog and publication versions. Participant data includes their own entries, invoice history, attendance, eligibility and appeals. Organizer data includes owned allocations with their current version, judge choices, attendance and submission counts (not the scores). Judges receive assigned competitions and their own evaluation drafts and submission history. Administrators receive financial history and report totals, audit records, appeals and published criteria averages. Server-side role checks apply to every mutation.
-
-The published GitHub repository and Vercel site must retain their existing URLs after the final reviewed release. Submit the exact deployed commit ID, the site and API URLs, and the assessment credentials privately as required by Task 3.
